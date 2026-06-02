@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "save-money-model-router",
+  "displayName": "Save Money Model Router",
+  "version": "0.1.0",
+  "description": "Adds a planning skill and advisor agent that choose cost-aware Claude Code models from a manual catalog.",
+  "author": {
+    "name": "Local"
+  },
+  "keywords": [
+    "claude-code",
+    "model-routing",
+    "cost",
+    "planning"
+  ],
+  "license": "MIT"
+}
