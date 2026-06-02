@@ -3,7 +3,7 @@
   "name": "save-money-model-router",
   "displayName": "Save Money Model Router",
   "version": "0.1.0",
-  "description": "Adds a planning skill and advisor agent that choose cost-aware Claude Code models from a manual catalog.",
+  "description": "Adds a planning skill and advisor agent that choose cache-aware, cost-aware Claude Code models from a manual catalog and outcome history.",
   "author": {
     "name": "Local"
   },

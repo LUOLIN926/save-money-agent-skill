@@ -1,0 +1,110 @@
+{
+  "version": "1.0",
+  "models": [
+    {
+      "model_key": "haiku",
+      "provider": "anthropic",
+      "claude_code_model": "haiku",
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "fast",
+      "context_tier": "medium",
+      "scores": {
+        "coding": 2,
+        "reasoning": 2,
+        "review": 2
+      },
+      "strengths": "Cheap exploration, simple edits, grep summaries, low-risk mechanical checks",
+      "avoid_for": "Architecture decisions, security-sensitive changes, subtle debugging, public API design",
+      "availability": "enabled"
+    },
+    {
+      "model_key": "sonnet",
+      "provider": "anthropic",
+      "claude_code_model": "sonnet",
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "balanced",
+      "context_tier": "large",
+      "scores": {
+        "coding": 4,
+        "reasoning": 4,
+        "review": 4
+      },
+      "strengths": "Default implementation, normal feature planning, debugging, tests, refactors, code review",
+      "avoid_for": "Very high-stakes security review or deep architecture disputes without escalation",
+      "availability": "enabled"
+    },
+    {
+      "model_key": "opus",
+      "provider": "anthropic",
+      "claude_code_model": "opus",
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "slower",
+      "context_tier": "large",
+      "scores": {
+        "coding": 5,
+        "reasoning": 5,
+        "review": 5
+      },
+      "strengths": "Architecture, complex debugging, risky migrations, security-sensitive review, final quality pass",
+      "avoid_for": "Routine edits, bulk exploration, or tasks where cheaper models clearly suffice",
+      "availability": "enabled"
+    },
+    {
+      "model_key": "example-external-coder",
+      "provider": "external-provider",
+      "claude_code_model": "provider,model-name",
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "balanced",
+      "context_tier": "large",
+      "scores": {
+        "coding": 4,
+        "reasoning": 3,
+        "review": 3
+      },
+      "strengths": "Placeholder for a router-backed coding model",
+      "avoid_for": "Direct Claude Code use without router setup",
+      "availability": "manual"
+    }
+  ],
+  "outcome_schema": {
+    "recommended_path": ".claude/model-routing-outcomes.md",
+    "effect_score_scale": {
+      "1": "poor; wrong direction or heavy rework",
+      "2": "weak; useful fragments but significant correction needed",
+      "3": "acceptable; completed with normal review or small fixes",
+      "4": "good; completed cleanly with minor edits",
+      "5": "excellent; fast, accurate, and confidently usable"
+    },
+    "fields": [
+      "date",
+      "task_summary",
+      "task_class",
+      "planned_models",
+      "actual_models",
+      "cache_miss_input_tokens",
+      "cache_hit_input_tokens",
+      "cache_hit_rate",
+      "output_tokens",
+      "estimated_cost",
+      "escalated_or_reworked",
+      "effect_score",
+      "lesson"
+    ]
+  }
+}

@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Save Money Model Router Catalog Editor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M8 18h16M8 12h12M8 24h8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-soft: #f9fbfd;
+      --text: #17212b;
+      --muted: #647386;
+      --border: #d8e0ea;
+      --border-strong: #b9c6d5;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --accent-soft: #e6f5f3;
+      --warn: #b7791f;
+      --warn-soft: #fff6dd;
+      --danger: #b42318;
+      --danger-soft: #fff1f0;
+      --shadow: 0 16px 36px rgba(22, 35, 51, 0.08);
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .topbar-inner {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      justify-content: space-between;
+    }
+
+    .brand {
+      min-width: 240px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      min-height: 36px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 7px 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+    }
+
+    .btn svg {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-soft);
+    }
+
+    .btn.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn.danger {
+      color: var(--danger);
+      border-color: #f1c5c0;
+      background: var(--danger-soft);
+    }
+
+    .btn.icon {
+      width: 32px;
+      min-height: 32px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .shell {
+      max-width: 1500px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 22px 24px 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 18px;
+    }
+
+    .main-panel,
+    .side-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 12px 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 7px 7px 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 40px;
+    }
+
+    .tab[aria-selected="true"] {
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+    }
+
+    .panel-body {
+      padding: 14px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .section-head p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1880px;
+    }
+
+    th:nth-child(1),
+    td:nth-child(1) {
+      min-width: 230px;
+    }
+
+    th:nth-child(2),
+    td:nth-child(2) {
+      min-width: 150px;
+    }
+
+    th:nth-child(3),
+    td:nth-child(3) {
+      min-width: 220px;
+    }
+
+    th:nth-child(4),
+    td:nth-child(4),
+    th:nth-child(5),
+    td:nth-child(5),
+    th:nth-child(6),
+    td:nth-child(6) {
+      min-width: 130px;
+    }
+
+    th:nth-child(7),
+    td:nth-child(7),
+    th:nth-child(8),
+    td:nth-child(8),
+    th:nth-child(9),
+    td:nth-child(9),
+    th:nth-child(10),
+    td:nth-child(10),
+    th:nth-child(11),
+    td:nth-child(11) {
+      min-width: 92px;
+    }
+
+    th:nth-child(12),
+    td:nth-child(12),
+    th:nth-child(13),
+    td:nth-child(13) {
+      min-width: 270px;
+    }
+
+    th:nth-child(14),
+    td:nth-child(14) {
+      min-width: 130px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: #edf2f7;
+      color: #415164;
+      font-size: 11px;
+      line-height: 1.2;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    td.actions {
+      width: 42px;
+      text-align: center;
+    }
+
+    .field,
+    .mini-field,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text);
+      min-height: 32px;
+      padding: 6px 8px;
+      outline: none;
+    }
+
+    .field:focus,
+    .mini-field:focus,
+    textarea:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    .mini-field {
+      min-width: 74px;
+    }
+
+    .score-field {
+      width: 58px;
+      min-width: 58px;
+    }
+
+    .price-field {
+      width: 96px;
+      min-width: 96px;
+      font-family: var(--mono);
+    }
+
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    .wide-text {
+      min-width: 260px;
+    }
+
+    .table-wrap textarea {
+      min-height: 42px;
+      height: 42px;
+    }
+
+    .side-panel {
+      align-self: start;
+      position: sticky;
+      top: 86px;
+      padding: 16px;
+    }
+
+    .side-panel h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+    }
+
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface-soft);
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+
+    .metric-note {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .status {
+      border-radius: 7px;
+      padding: 9px 10px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .status.good {
+      background: var(--accent-soft);
+      border-color: #b8e3dc;
+      color: var(--accent-dark);
+    }
+
+    .status.warn {
+      background: var(--warn-soft);
+      border-color: #f4dfa2;
+      color: #76520d;
+    }
+
+    .status.bad {
+      background: var(--danger-soft);
+      border-color: #f2b8b2;
+      color: var(--danger);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-grid .span-2 {
+      grid-column: span 2;
+    }
+
+    .form-grid .span-4 {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: grid;
+      gap: 5px;
+      color: #344255;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .result-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .output-area {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .output-area textarea {
+      min-height: 220px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .hide {
+      display: none;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    @media (max-width: 1080px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .side-panel {
+        position: static;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .topbar-inner,
+      .shell {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      .topbar-inner {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .toolbar {
+        justify-content: flex-start;
+      }
+
+      .form-grid,
+      .result-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .form-grid .span-2,
+      .form-grid .span-4 {
+        grid-column: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1>Save Money Model Router</h1>
+          <p>Visual editor for model prices, cache economics, capability scores, and routing outcomes.</p>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="openJsonBtn" type="button" title="Open a model-catalog.json file">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h6l2 2h4a2 2 0 0 1 2 2v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z" stroke="currentColor" stroke-width="2"/></svg>
+            Import JSON
+          </button>
+          <button class="btn" id="saveJsonBtn" type="button" title="Save JSON with File System Access API when available">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h12l2 2v16H5V3Z" stroke="currentColor" stroke-width="2"/><path d="M8 3v7h8V3M8 21v-7h8v7" stroke="currentColor" stroke-width="2"/></svg>
+            Save JSON
+          </button>
+          <button class="btn" id="downloadJsonBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Download JSON
+          </button>
+          <button class="btn primary" id="generateMarkdownBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Generate Markdown
+          </button>
+        </div>
+        <input class="hidden-input" id="fileInput" type="file" accept="application/json,.json">
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="main-panel">
+        <nav class="tabs" aria-label="Editor tabs">
+          <button class="tab" type="button" id="catalogTab" aria-selected="true" aria-controls="catalogPanel">Model Catalog</button>
+          <button class="tab" type="button" id="outcomesTab" aria-selected="false" aria-controls="outcomesPanel">Task Outcomes</button>
+          <button class="tab" type="button" id="markdownTab" aria-selected="false" aria-controls="markdownPanel">Markdown Mirror</button>
+        </nav>
+
+        <div class="panel-body" id="catalogPanel">
+          <div class="section-head">
+            <div>
+              <h2>Model catalog</h2>
+              <p>Edit the JSON source of truth. Empty price cells export as <code>null</code> and render as TODO.</p>
+            </div>
+            <button class="btn" id="addModelBtn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              Add model
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model key</th>
+                  <th>Provider</th>
+                  <th>Claude Code alias</th>
+                  <th>Cache miss input</th>
+                  <th>Cache hit input</th>
+                  <th>Output</th>
+                  <th>Speed</th>
+                  <th>Context</th>
+                  <th>Coding</th>
+                  <th>Reasoning</th>
+                  <th>Review</th>
+                  <th>Strengths</th>
+                  <th>Avoid for</th>
+                  <th>Availability</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="modelRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-body hide" id="outcomesPanel">
+          <div class="section-head">
+            <div>
+              <h2>Task outcome row</h2>
+              <p>Generate one Markdown row for <code>.claude/model-routing-outcomes.md</code>.</p>
+            </div>
+            <button class="btn" id="resetOutcomeBtn" type="button">Reset form</button>
+          </div>
+
+          <div class="form-grid">
+            <label>Date
+              <input class="field" id="outcomeDate" type="date">
+            </label>
+            <label>Task class
+              <select id="taskClass">
+                <option>Tiny</option>
+                <option selected>Standard</option>
+                <option>Hard</option>
+                <option>Critical</option>
+              </select>
+            </label>
+            <label>Pricing model
+              <select id="pricingModel"></select>
+            </label>
+            <label>Effect score
+              <select id="effectScore">
+                <option value="">unknown</option>
+                <option value="1">1 - poor</option>
+                <option value="2">2 - weak</option>
+                <option value="3">3 - acceptable</option>
+                <option value="4">4 - good</option>
+                <option value="5">5 - excellent</option>
+              </select>
+            </label>
+            <label class="span-2">Task summary
+              <input class="field" id="taskSummary" type="text" placeholder="Normal feature with tests">
+            </label>
+            <label>Planned model(s)
+              <input class="field" id="plannedModels" type="text" placeholder="sonnet">
+            </label>
+            <label>Actual model(s)
+              <input class="field" id="actualModels" type="text" placeholder="sonnet">
+            </label>
+            <label>Cache miss input tokens
+              <input class="field" id="missTokens" type="number" min="0" step="1" placeholder="unknown">
+            </label>
+            <label>Cache hit input tokens
+              <input class="field" id="hitTokens" type="number" min="0" step="1" placeholder="unknown">
+            </label>
+            <label>Output tokens
+              <input class="field" id="outputTokens" type="number" min="0" step="1" placeholder="unknown">
+            </label>
+            <label>Escalated or reworked?
+              <select id="reworked">
+                <option>unknown</option>
+                <option>no</option>
+                <option>yes</option>
+              </select>
+            </label>
+            <label class="span-4">Lesson for future routing
+              <input class="field" id="lesson" type="text" placeholder="Sonnet was enough; keep haiku for exploration only.">
+            </label>
+          </div>
+
+          <div class="result-strip">
+            <div class="metric">
+              <div class="metric-label">Cache hit rate</div>
+              <div class="metric-value" id="cacheRate">unknown</div>
+              <div class="metric-note">Uses hit / (hit + miss)</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Estimated cost</div>
+              <div class="metric-value" id="estimatedCost">unknown</div>
+              <div class="metric-note">Requires numeric token counts and prices</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Selected pricing</div>
+              <div class="metric-value" id="pricingStatus">unknown</div>
+              <div class="metric-note">From current catalog JSON</div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <button class="btn primary" id="buildOutcomeBtn" type="button">Build outcome row</button>
+            <button class="btn" id="copyOutcomeBtn" type="button">Copy row</button>
+          </div>
+          <div class="output-area">
+            <textarea id="outcomeRow" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="panel-body hide" id="markdownPanel">
+          <div class="section-head">
+            <div>
+              <h2>Markdown mirror</h2>
+              <p>Generated from the current JSON. Paste this into <code>model-catalog.md</code> when you want the readable mirror updated.</p>
+            </div>
+            <div class="toolbar">
+              <button class="btn" id="copyMarkdownBtn" type="button">Copy Markdown</button>
+              <button class="btn" id="downloadMarkdownBtn" type="button">Download Markdown</button>
+            </div>
+          </div>
+          <div class="output-area">
+            <textarea id="markdownOutput" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <h2>Catalog summary</h2>
+        <div class="metric">
+          <div class="metric-label">Models</div>
+          <div class="metric-value" id="modelCount">0</div>
+          <div class="metric-note" id="availabilitySummary">No models loaded</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Cheapest eligible sample</div>
+          <div class="metric-value" id="cheapestModel">unknown</div>
+          <div class="metric-note">Standard task, warm cache, sample token mix</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Validation</div>
+          <div class="metric-value" id="validationLabel">Checking</div>
+          <div class="metric-note">Required fields, score ranges, and duplicate keys</div>
+        </div>
+        <div class="status-list" id="statusList"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const defaultCatalog = {
+      version: "1.0",
+      models: [
+        {
+          model_key: "haiku",
+          provider: "anthropic",
+          claude_code_model: "haiku",
+          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
+          speed_tier: "fast",
+          context_tier: "medium",
+          scores: { coding: 2, reasoning: 2, review: 2 },
+          strengths: "Cheap exploration, simple edits, grep summaries, low-risk mechanical checks",
+          avoid_for: "Architecture decisions, security-sensitive changes, subtle debugging, public API design",
+          availability: "enabled"
+        },
+        {
+          model_key: "sonnet",
+          provider: "anthropic",
+          claude_code_model: "sonnet",
+          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
+          speed_tier: "balanced",
+          context_tier: "large",
+          scores: { coding: 4, reasoning: 4, review: 4 },
+          strengths: "Default implementation, normal feature planning, debugging, tests, refactors, code review",
+          avoid_for: "Very high-stakes security review or deep architecture disputes without escalation",
+          availability: "enabled"
+        },
+        {
+          model_key: "opus",
+          provider: "anthropic",
+          claude_code_model: "opus",
+          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
+          speed_tier: "slower",
+          context_tier: "large",
+          scores: { coding: 5, reasoning: 5, review: 5 },
+          strengths: "Architecture, complex debugging, risky migrations, security-sensitive review, final quality pass",
+          avoid_for: "Routine edits, bulk exploration, or tasks where cheaper models clearly suffice",
+          availability: "enabled"
+        },
+        {
+          model_key: "example-external-coder",
+          provider: "external-provider",
+          claude_code_model: "provider,model-name",
+          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
+          speed_tier: "balanced",
+          context_tier: "large",
+          scores: { coding: 4, reasoning: 3, review: 3 },
+          strengths: "Placeholder for a router-backed coding model",
+          avoid_for: "Direct Claude Code use without router setup",
+          availability: "manual"
+        }
+      ],
+      outcome_schema: {
+        recommended_path: ".claude/model-routing-outcomes.md",
+        effect_score_scale: {
+          "1": "poor; wrong direction or heavy rework",
+          "2": "weak; useful fragments but significant correction needed",
+          "3": "acceptable; completed with normal review or small fixes",
+          "4": "good; completed cleanly with minor edits",
+          "5": "excellent; fast, accurate, and confidently usable"
+        },
+        fields: [
+          "date",
+          "task_summary",
+          "task_class",
+          "planned_models",
+          "actual_models",
+          "cache_miss_input_tokens",
+          "cache_hit_input_tokens",
+          "cache_hit_rate",
+          "output_tokens",
+          "estimated_cost",
+          "escalated_or_reworked",
+          "effect_score",
+          "lesson"
+        ]
+      }
+    };
+
+    let catalog = clone(defaultCatalog);
+    let jsonFileHandle = null;
+    let latestOutcomeRow = "";
+
+    const els = {
+      modelRows: document.getElementById("modelRows"),
+      modelCount: document.getElementById("modelCount"),
+      availabilitySummary: document.getElementById("availabilitySummary"),
+      cheapestModel: document.getElementById("cheapestModel"),
+      validationLabel: document.getElementById("validationLabel"),
+      statusList: document.getElementById("statusList"),
+      markdownOutput: document.getElementById("markdownOutput"),
+      pricingModel: document.getElementById("pricingModel"),
+      cacheRate: document.getElementById("cacheRate"),
+      estimatedCost: document.getElementById("estimatedCost"),
+      pricingStatus: document.getElementById("pricingStatus"),
+      outcomeRow: document.getElementById("outcomeRow"),
+      fileInput: document.getElementById("fileInput")
+    };
+
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value);
+    }
+
+    function toNullableNumber(value) {
+      if (value === null || value === undefined || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    function formatPrice(value) {
+      return value === null || value === undefined || value === "" ? "" : String(value);
+    }
+
+    function displayPrice(value) {
+      return value === null || value === undefined || value === "" ? "TODO" : String(value);
+    }
+
+    function normalizeCatalog(input) {
+      const normalized = {
+        version: String(input.version || "1.0"),
+        models: Array.isArray(input.models) ? input.models.map(normalizeModel) : [],
+        outcome_schema: input.outcome_schema || clone(defaultCatalog.outcome_schema)
+      };
+      return normalized;
+    }
+
+    function normalizeModel(model) {
+      const pricing = model.pricing || {};
+      const scores = model.scores || {};
+      return {
+        model_key: String(model.model_key || ""),
+        provider: String(model.provider || ""),
+        claude_code_model: String(model.claude_code_model || ""),
+        pricing: {
+          input_cache_miss_per_1m: toNullableNumber(pricing.input_cache_miss_per_1m),
+          input_cache_hit_per_1m: toNullableNumber(pricing.input_cache_hit_per_1m),
+          output_per_1m: toNullableNumber(pricing.output_per_1m)
+        },
+        speed_tier: String(model.speed_tier || "balanced"),
+        context_tier: String(model.context_tier || "medium"),
+        scores: {
+          coding: clampScore(scores.coding),
+          reasoning: clampScore(scores.reasoning),
+          review: clampScore(scores.review)
+        },
+        strengths: String(model.strengths || ""),
+        avoid_for: String(model.avoid_for || ""),
+        availability: String(model.availability || "enabled")
+      };
+    }
+
+    function clampScore(value) {
+      const number = Number(value);
+      if (!Number.isFinite(number)) return 3;
+      return Math.min(5, Math.max(1, Math.round(number)));
+    }
+
+    function render() {
+      renderRows();
+      renderPricingOptions();
+      renderSummary();
+      updateMarkdown();
+      updateOutcomeStats();
+      saveDraft();
+    }
+
+    function renderRows() {
+      els.modelRows.innerHTML = catalog.models.map((model, index) => `
+        <tr data-index="${index}">
+          <td><input class="field" data-path="model_key" value="${escapeAttr(model.model_key)}" placeholder="sonnet"></td>
+          <td><input class="field" data-path="provider" value="${escapeAttr(model.provider)}" placeholder="anthropic"></td>
+          <td><input class="field" data-path="claude_code_model" value="${escapeAttr(model.claude_code_model)}" placeholder="sonnet"></td>
+          <td><input class="price-field field" data-path="pricing.input_cache_miss_per_1m" type="number" min="0" step="0.000001" value="${escapeAttr(formatPrice(model.pricing.input_cache_miss_per_1m))}" placeholder="TODO"></td>
+          <td><input class="price-field field" data-path="pricing.input_cache_hit_per_1m" type="number" min="0" step="0.000001" value="${escapeAttr(formatPrice(model.pricing.input_cache_hit_per_1m))}" placeholder="TODO"></td>
+          <td><input class="price-field field" data-path="pricing.output_per_1m" type="number" min="0" step="0.000001" value="${escapeAttr(formatPrice(model.pricing.output_per_1m))}" placeholder="TODO"></td>
+          <td>
+            <select data-path="speed_tier">
+              ${option("fast", model.speed_tier)}
+              ${option("balanced", model.speed_tier)}
+              ${option("slower", model.speed_tier)}
+            </select>
+          </td>
+          <td>
+            <select data-path="context_tier">
+              ${option("small", model.context_tier)}
+              ${option("medium", model.context_tier)}
+              ${option("large", model.context_tier)}
+              ${option("very-large", model.context_tier)}
+            </select>
+          </td>
+          <td><input class="score-field field" data-path="scores.coding" type="number" min="1" max="5" step="1" value="${model.scores.coding}"></td>
+          <td><input class="score-field field" data-path="scores.reasoning" type="number" min="1" max="5" step="1" value="${model.scores.reasoning}"></td>
+          <td><input class="score-field field" data-path="scores.review" type="number" min="1" max="5" step="1" value="${model.scores.review}"></td>
+          <td><textarea class="wide-text" data-path="strengths">${escapeHtml(model.strengths)}</textarea></td>
+          <td><textarea class="wide-text" data-path="avoid_for">${escapeHtml(model.avoid_for)}</textarea></td>
+          <td>
+            <select data-path="availability">
+              ${option("enabled", model.availability)}
+              ${option("manual", model.availability)}
+              ${option("disabled", model.availability)}
+            </select>
+          </td>
+          <td class="actions"><button class="btn icon danger" type="button" data-delete="${index}" title="Delete model">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M9 7l1-3h4l1 3M7 7l1 14h8l1-14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button></td>
+        </tr>
+      `).join("");
+    }
+
+    function option(value, current) {
+      const selected = value === current ? " selected" : "";
+      return `<option value="${escapeAttr(value)}"${selected}>${escapeHtml(value)}</option>`;
+    }
+
+    function renderPricingOptions() {
+      const previous = els.pricingModel.value;
+      const options = catalog.models.map((model) => {
+        const label = `${model.model_key || "unnamed"} (${model.provider || "unknown"})`;
+        return `<option value="${escapeAttr(model.model_key)}">${escapeHtml(label)}</option>`;
+      }).join("");
+      els.pricingModel.innerHTML = options || '<option value="">No models</option>';
+      if (catalog.models.some((model) => model.model_key === previous)) {
+        els.pricingModel.value = previous;
+      }
+    }
+
+    function renderSummary() {
+      const validation = validateCatalog();
+      const counts = countAvailability();
+      els.modelCount.textContent = String(catalog.models.length);
+      els.availabilitySummary.textContent = `${counts.enabled} enabled, ${counts.manual} manual, ${counts.disabled} disabled`;
+      els.validationLabel.textContent = validation.errors.length ? "Needs edits" : "Looks good";
+      els.validationLabel.style.color = validation.errors.length ? "var(--danger)" : "var(--accent-dark)";
+      els.statusList.innerHTML = [
+        ...validation.errors.map((message) => status(message, "bad")),
+        ...validation.warnings.map((message) => status(message, "warn")),
+        ...(!validation.errors.length ? [status("Required fields and score ranges are valid.", "good")] : [])
+      ].join("");
+      els.cheapestModel.textContent = estimateCheapest() || "unknown";
+    }
+
+    function status(message, type) {
+      return `<div class="status ${type}">${escapeHtml(message)}</div>`;
+    }
+
+    function countAvailability() {
+      return catalog.models.reduce((acc, model) => {
+        acc[model.availability] = (acc[model.availability] || 0) + 1;
+        return acc;
+      }, { enabled: 0, manual: 0, disabled: 0 });
+    }
+
+    function validateCatalog() {
+      const errors = [];
+      const warnings = [];
+      const keys = new Map();
+      catalog.models.forEach((model, index) => {
+        const row = index + 1;
+        if (!model.model_key) errors.push(`Row ${row}: model_key is required.`);
+        if (!model.provider) errors.push(`Row ${row}: provider is required.`);
+        if (!model.claude_code_model) errors.push(`Row ${row}: Claude Code alias/full ID is required.`);
+        if (model.model_key) keys.set(model.model_key, (keys.get(model.model_key) || 0) + 1);
+        ["coding", "reasoning", "review"].forEach((field) => {
+          const score = model.scores[field];
+          if (!Number.isInteger(score) || score < 1 || score > 5) {
+            errors.push(`Row ${row}: ${field} score must be an integer from 1 to 5.`);
+          }
+        });
+        if (!["enabled", "manual", "disabled"].includes(model.availability)) {
+          errors.push(`Row ${row}: availability must be enabled, manual, or disabled.`);
+        }
+        if (Object.values(model.pricing).some((value) => value === null)) {
+          warnings.push(`Row ${row}: one or more prices are empty and will be treated as TODO.`);
+        }
+      });
+      keys.forEach((count, key) => {
+        if (count > 1) errors.push(`Duplicate model_key: ${key}.`);
+      });
+      return { errors, warnings };
+    }
+
+    function estimateCheapest() {
+      const eligible = catalog.models
+        .filter((model) => model.availability === "enabled")
+        .filter((model) => model.scores.coding >= 3 && model.scores.reasoning >= 3);
+
+      const priced = eligible
+        .map((model) => ({ model, cost: estimateSampleCost(model) }))
+        .filter((entry) => Number.isFinite(entry.cost))
+        .sort((a, b) => a.cost - b.cost);
+
+      if (priced.length) {
+        return `${priced[0].model.model_key} ($${priced[0].cost.toFixed(4)})`;
+      }
+
+      const fallback = eligible.sort((a, b) => averageScore(a) - averageScore(b))[0];
+      return fallback ? `${fallback.model_key} (price TODO)` : "";
+    }
+
+    function estimateSampleCost(model) {
+      return computeCost(model, 100000, 400000, 40000);
+    }
+
+    function averageScore(model) {
+      return (model.scores.coding + model.scores.reasoning + model.scores.review) / 3;
+    }
+
+    function computeCost(model, missTokens, hitTokens, outputTokens) {
+      const pricing = model?.pricing || {};
+      const values = [
+        pricing.input_cache_miss_per_1m,
+        pricing.input_cache_hit_per_1m,
+        pricing.output_per_1m,
+        missTokens,
+        hitTokens,
+        outputTokens
+      ];
+      if (values.some((value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)))) {
+        return null;
+      }
+      return (Number(missTokens) / 1000000 * Number(pricing.input_cache_miss_per_1m))
+        + (Number(hitTokens) / 1000000 * Number(pricing.input_cache_hit_per_1m))
+        + (Number(outputTokens) / 1000000 * Number(pricing.output_per_1m));
+    }
+
+    function setPath(model, path, value) {
+      const parts = path.split(".");
+      let target = model;
+      while (parts.length > 1) {
+        target = target[parts.shift()];
+      }
+      const key = parts[0];
+      if (path.startsWith("pricing.")) {
+        target[key] = toNullableNumber(value);
+      } else if (path.startsWith("scores.")) {
+        target[key] = clampScore(value);
+      } else {
+        target[key] = value;
+      }
+    }
+
+    function updateMarkdown() {
+      els.markdownOutput.value = buildMarkdown(catalog);
+    }
+
+    function buildMarkdown(data) {
+      const rows = data.models.map((model) => [
+        model.model_key,
+        model.provider,
+        model.claude_code_model,
+        displayPrice(model.pricing.input_cache_miss_per_1m),
+        displayPrice(model.pricing.input_cache_hit_per_1m),
+        displayPrice(model.pricing.output_per_1m),
+        model.speed_tier,
+        model.context_tier,
+        model.scores.coding,
+        model.scores.reasoning,
+        model.scores.review,
+        model.strengths,
+        model.avoid_for,
+        model.availability
+      ].map(markdownCell));
+
+      return `# Model Catalog
+
+Readable mirror for \`model-catalog.json\`, the structured source of truth for cost-aware model routing. Keep exact prices current yourself; leave \`TODO\` when unsure. When prices are unknown, route by capability threshold, speed, context tier, and the row notes instead of inventing costs.
+
+Use \`../../../assets/model-catalog-editor.html\` to edit the JSON visually and regenerate this Markdown mirror.
+
+Scores use a 1-5 scale:
+
+- \`1\`: weak fit
+- \`2\`: simple work
+- \`3\`: normal work
+- \`4\`: strong work
+- \`5\`: strongest/high-stakes work
+
+Context tiers use \`small\`, \`medium\`, \`large\`, or \`very-large\`.
+
+Availability values:
+
+- \`enabled\`: usable now.
+- \`manual\`: planning-only until the user confirms setup or router support.
+- \`disabled\`: do not select.
+
+Pricing columns:
+
+- \`Input cache miss price / 1M tokens\`: price for uncached input tokens.
+- \`Input cache hit price / 1M tokens\`: price for cached input/read tokens.
+- \`Output price / 1M tokens\`: price for generated output tokens.
+
+| Model key | Provider | Claude Code model alias/full ID | Input cache miss price / 1M tokens | Input cache hit price / 1M tokens | Output price / 1M tokens | Speed tier | Context tier | Coding score | Reasoning score | Review score | Strengths | Avoid for | Availability |
+| --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
+${rows.map((row) => `| ${row.join(" | ")} |`).join("\n")}
+`;
+    }
+
+    function markdownCell(value) {
+      return String(value ?? "")
+        .replaceAll("|", "\\|")
+        .replaceAll("\n", " ")
+        .trim();
+    }
+
+    function currentJson() {
+      return JSON.stringify(normalizeCatalog(catalog), null, 2) + "\n";
+    }
+
+    function download(name, content, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function openJson() {
+      if ("showOpenFilePicker" in window) {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
+          multiple: false
+        });
+        jsonFileHandle = handle;
+        const file = await handle.getFile();
+        await loadJsonText(await file.text());
+      } else {
+        els.fileInput.click();
+      }
+    }
+
+    async function loadJsonText(text) {
+      const parsed = JSON.parse(text);
+      catalog = normalizeCatalog(parsed);
+      render();
+    }
+
+    async function saveJson() {
+      const content = currentJson();
+      if ("showSaveFilePicker" in window) {
+        const handle = jsonFileHandle || await window.showSaveFilePicker({
+          suggestedName: "model-catalog.json",
+          types: [{ description: "JSON", accept: { "application/json": [".json"] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        jsonFileHandle = handle;
+      } else {
+        download("model-catalog.json", content, "application/json");
+      }
+    }
+
+    function addModel() {
+      catalog.models.push(normalizeModel({
+        model_key: "new-model",
+        provider: "provider",
+        claude_code_model: "model-id",
+        pricing: {},
+        scores: { coding: 3, reasoning: 3, review: 3 },
+        speed_tier: "balanced",
+        context_tier: "medium",
+        strengths: "",
+        avoid_for: "",
+        availability: "manual"
+      }));
+      render();
+    }
+
+    function updateOutcomeStats() {
+      const model = catalog.models.find((item) => item.model_key === els.pricingModel.value);
+      const miss = toNullableNumber(document.getElementById("missTokens").value);
+      const hit = toNullableNumber(document.getElementById("hitTokens").value);
+      const out = toNullableNumber(document.getElementById("outputTokens").value);
+      const denominator = Number(miss || 0) + Number(hit || 0);
+      const cacheRate = denominator > 0 && hit !== null ? Number(hit) / denominator : null;
+      const cost = computeCost(model, miss, hit, out);
+      els.cacheRate.textContent = cacheRate === null ? "unknown" : `${(cacheRate * 100).toFixed(1)}%`;
+      els.estimatedCost.textContent = cost === null ? "unknown" : `$${cost.toFixed(6)}`;
+      els.pricingStatus.textContent = model ? model.model_key : "unknown";
+    }
+
+    function buildOutcomeRow() {
+      updateOutcomeStats();
+      const miss = blankUnknown(document.getElementById("missTokens").value);
+      const hit = blankUnknown(document.getElementById("hitTokens").value);
+      const out = blankUnknown(document.getElementById("outputTokens").value);
+      latestOutcomeRow = [
+        document.getElementById("outcomeDate").value || "unknown",
+        document.getElementById("taskSummary").value || "unknown",
+        document.getElementById("taskClass").value || "unknown",
+        document.getElementById("plannedModels").value || "unknown",
+        document.getElementById("actualModels").value || "unknown",
+        miss,
+        hit,
+        els.cacheRate.textContent,
+        out,
+        els.estimatedCost.textContent,
+        document.getElementById("reworked").value || "unknown",
+        document.getElementById("effectScore").value || "unknown",
+        document.getElementById("lesson").value || "unknown"
+      ].map(markdownCell);
+      latestOutcomeRow = `| ${latestOutcomeRow.join(" | ")} |`;
+      els.outcomeRow.value = latestOutcomeRow;
+    }
+
+    function blankUnknown(value) {
+      return value === "" || value === null || value === undefined ? "unknown" : value;
+    }
+
+    function resetOutcomeForm() {
+      document.getElementById("outcomeDate").valueAsDate = new Date();
+      document.getElementById("taskClass").value = "Standard";
+      document.getElementById("taskSummary").value = "";
+      document.getElementById("plannedModels").value = "";
+      document.getElementById("actualModels").value = "";
+      document.getElementById("missTokens").value = "";
+      document.getElementById("hitTokens").value = "";
+      document.getElementById("outputTokens").value = "";
+      document.getElementById("reworked").value = "unknown";
+      document.getElementById("effectScore").value = "";
+      document.getElementById("lesson").value = "";
+      els.outcomeRow.value = "";
+      updateOutcomeStats();
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+    }
+
+    function switchTab(active) {
+      const tabs = ["catalog", "outcomes", "markdown"];
+      tabs.forEach((name) => {
+        document.getElementById(`${name}Tab`).setAttribute("aria-selected", String(name === active));
+        document.getElementById(`${name}Panel`).classList.toggle("hide", name !== active);
+      });
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem("save-money-model-router-catalog", currentJson());
+      } catch {
+        // Local storage is optional.
+      }
+    }
+
+    function restoreDraft() {
+      try {
+        const draft = localStorage.getItem("save-money-model-router-catalog");
+        if (draft) catalog = normalizeCatalog(JSON.parse(draft));
+      } catch {
+        catalog = clone(defaultCatalog);
+      }
+    }
+
+    document.getElementById("catalogTab").addEventListener("click", () => switchTab("catalog"));
+    document.getElementById("outcomesTab").addEventListener("click", () => switchTab("outcomes"));
+    document.getElementById("markdownTab").addEventListener("click", () => switchTab("markdown"));
+    document.getElementById("addModelBtn").addEventListener("click", addModel);
+    document.getElementById("openJsonBtn").addEventListener("click", () => openJson().catch((error) => alert(error.message)));
+    document.getElementById("saveJsonBtn").addEventListener("click", () => saveJson().catch((error) => alert(error.message)));
+    document.getElementById("downloadJsonBtn").addEventListener("click", () => download("model-catalog.json", currentJson(), "application/json"));
+    document.getElementById("generateMarkdownBtn").addEventListener("click", () => {
+      updateMarkdown();
+      switchTab("markdown");
+    });
+    document.getElementById("copyMarkdownBtn").addEventListener("click", () => copyText(els.markdownOutput.value));
+    document.getElementById("downloadMarkdownBtn").addEventListener("click", () => download("model-catalog.md", els.markdownOutput.value, "text/markdown"));
+    document.getElementById("buildOutcomeBtn").addEventListener("click", buildOutcomeRow);
+    document.getElementById("copyOutcomeBtn").addEventListener("click", () => copyText(els.outcomeRow.value || latestOutcomeRow));
+    document.getElementById("resetOutcomeBtn").addEventListener("click", resetOutcomeForm);
+
+    els.fileInput.addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      await loadJsonText(await file.text());
+      event.target.value = "";
+    });
+
+    els.modelRows.addEventListener("input", (event) => {
+      const target = event.target;
+      const row = target.closest("tr");
+      if (!row || !target.dataset.path) return;
+      setPath(catalog.models[Number(row.dataset.index)], target.dataset.path, target.value);
+      renderSummary();
+      renderPricingOptions();
+      updateMarkdown();
+      updateOutcomeStats();
+      saveDraft();
+    });
+
+    els.modelRows.addEventListener("change", (event) => {
+      const target = event.target;
+      const row = target.closest("tr");
+      if (!row || !target.dataset.path) return;
+      setPath(catalog.models[Number(row.dataset.index)], target.dataset.path, target.value);
+      renderSummary();
+      renderPricingOptions();
+      updateMarkdown();
+      updateOutcomeStats();
+      saveDraft();
+    });
+
+    els.modelRows.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-delete]");
+      if (!button) return;
+      catalog.models.splice(Number(button.dataset.delete), 1);
+      render();
+    });
+
+    ["pricingModel", "missTokens", "hitTokens", "outputTokens"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateOutcomeStats);
+      document.getElementById(id).addEventListener("change", updateOutcomeStats);
+    });
+
+    restoreDraft();
+    resetOutcomeForm();
+    render();
+  </script>
+</body>
+</html>
