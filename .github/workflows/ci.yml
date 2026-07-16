@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - "18.18"
+          - "20"
+          - "22"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Validate catalog
+        run: node save-money-model-router/skills/route-models/scripts/router.mjs catalog validate --json
+
+      - name: Run tests
+        run: node --test save-money-model-router/skills/route-models/scripts/tests/*.test.mjs
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check save-money-model-router/skills/route-models/scripts/router.mjs
+          node --check save-money-model-router/skills/route-models/scripts/lib/orchestrator.mjs
+
+      - name: Check static editor script
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('save-money-model-router/assets/model-catalog-editor.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
+            .map((match) => match[1])
+            .filter((script) => script.trim());
+          for (const script of scripts) new Function(script);
+          console.log(`Validated ${scripts.length} inline script(s).`);
+          NODE

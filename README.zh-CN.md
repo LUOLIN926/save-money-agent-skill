@@ -2,6 +2,11 @@
 
 [English](README.md)
 
+[![CI](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js 18.18+](https://img.shields.io/badge/Node.js-18.18%2B-339933.svg)](https://nodejs.org/)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
+
 一个由 Codex 主导的编码任务规划与多模型 Agent 编排 skill/plugin。Codex 始终负责需求、计划、拆解、路由与集成决策；Codex、Claude Code、Qoder 或显式配置的 Generic CLI 只执行边界明确的实现、测试或独立审查任务。
 
 工作流：
@@ -178,6 +183,18 @@ node --test save-money-model-router/skills/route-models/scripts/tests/*.test.mjs
 
 Adapter、worktree 隔离和 verifier 闭环还参考了开源项目 [OpenAI Codex Claude 插件](https://github.com/openai/codex-plugin-cc)、[Agent Orchestrator](https://github.com/AgentWrapper/agent-orchestrator)和 [Agent-as-a-Router / ACRouter](https://github.com/LanceZPF/agent-as-a-router)。这些只是设计参考，不是运行时依赖。
 
+## 开源项目
+
+Save Money Model Router 以 MIT License 在 GitHub 公开开发。
+
+- 提交代码或工作流变更前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 在 Issue、Review 和 Discussion 中遵守 [行为准则](CODE_OF_CONDUCT.md)。
+- 安全漏洞请按照 [SECURITY.md](SECURITY.md) 私下报告。
+- 使用和排障说明见 [SUPPORT.md](SUPPORT.md)。
+- 版本历史见 [CHANGELOG.md](CHANGELOG.md)。
+
+欢迎贡献新的执行器适配器、更安全的验证、schema 演进、路由评测、文档与兼容性 fixture。禁止提交供应商凭据、私有 prompt/代码或生产 run 产物。
+
 ## 许可证
 
-MIT
+[MIT](LICENSE) © 2026 LIN。

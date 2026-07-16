@@ -2,6 +2,11 @@
 
 [中文说明](README.zh-CN.md)
 
+[![CI](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js 18.18+](https://img.shields.io/badge/Node.js-18.18%2B-339933.svg)](https://nodejs.org/)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
+
 A Codex-first skill/plugin that plans and orchestrates coding work across verified CLI agents. Codex remains the planning controller; Codex, Claude Code, Qoder, or an explicitly configured Generic CLI can implement, test, or independently review bounded tasks.
 
 The workflow is:
@@ -178,6 +183,18 @@ The implementation follows current primary documentation for [Codex subagents](h
 
 Adapter/worktree/verifier design was also informed by the open-source [OpenAI Codex Claude plugin](https://github.com/openai/codex-plugin-cc), [Agent Orchestrator](https://github.com/AgentWrapper/agent-orchestrator), and [Agent-as-a-Router / ACRouter](https://github.com/LanceZPF/agent-as-a-router). These are references, not runtime dependencies.
 
+## Open-source project
+
+Save Money Model Router is developed in public under the MIT License.
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing code or workflow changes.
+- Follow the [Code of Conduct](CODE_OF_CONDUCT.md) in issues, reviews, and discussions.
+- Report vulnerabilities privately according to [SECURITY.md](SECURITY.md).
+- Use [SUPPORT.md](SUPPORT.md) for usage and diagnostic guidance.
+- See [CHANGELOG.md](CHANGELOG.md) for release history.
+
+Contributions are welcome for new executor adapters, safer validation, schema evolution, routing evaluation, documentation, and compatibility fixtures. Provider credentials, private prompts/code, and production run artifacts must never be submitted.
+
 ## License
 
-MIT
+[MIT](LICENSE) © 2026 LIN.
