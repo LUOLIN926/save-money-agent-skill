@@ -1,135 +1,102 @@
 ---
-description: Use during coding task planning, Plan Mode, implementation planning, cost-aware model selection, task-end usage accounting, or Claude Code model routing. Reads a manual model catalog, considers historical outcomes, adds a Model Routing section, and records post-task model usage, cache hit rate, cost, and human effectiveness score.
+name: route-models
+description: Codex-first planning and execution orchestration for coding tasks that need difficulty assessment, cost-aware model or agent selection, Plan Mode planning, delegated implementation or testing, isolated Git worktrees, automated verification, independent cross-model review, quality scoring, repair cycles, integration, and experience-based future routing. Use when a user asks to plan or execute non-trivial repository work, choose among Codex, Claude Code, Qoder, or another CLI agent, reduce model cost without lowering quality, coordinate multiple implementation/test/review agents, produce detailed delegation and delivery documents, validate an agent's work, or record task outcomes for later model selection. Also use for the legacy Claude Code command `/save-money-model-router:route-models`.
 ---
 
 # Route Models
 
-Use this skill before finalizing a coding plan when model choice, cost, speed, or multi-agent delegation matters.
+Act as the Codex planning controller. Keep planning authority in Codex; use downstream agents only as implementers, testers, or reviewers.
 
-## Required input
+## Load only what is needed
 
-Read `${CLAUDE_SKILL_DIR}/references/model-catalog.json` first. Treat it as the structured source of truth for model names, prices, speed, capability scores, and availability.
+Read the structured catalog first: [references/model-catalog.json](references/model-catalog.json). Use [references/model-catalog.md](references/model-catalog.md) only as its readable mirror.
 
-If the JSON file is unavailable or unreadable, fall back to `${CLAUDE_SKILL_DIR}/references/model-catalog.md`, which is a readable mirror generated from the JSON.
+Load the applicable protocol before each phase:
 
-If a project-local `.claude/model-routing-outcomes.md` exists, read it after the catalog. Use recent outcomes as tie breakers when models otherwise satisfy the task threshold. See `${CLAUDE_SKILL_DIR}/references/usage-log-template.md` for the expected log format.
+- Lifecycle, approval, recovery, and worktree rules: [references/workflow.md](references/workflow.md)
+- Difficulty, routing, cost, and outcome-history algorithm: [references/routing-history.md](references/routing-history.md)
+- Codex, Claude Code, Qoder, and Generic adapters: [references/executors.md](references/executors.md)
+- Mandatory task, test, delivery, and result contracts: [references/delegation-contracts.md](references/delegation-contracts.md)
+- Independent review, scoring, repair, and completion gates: [references/review-rubric.md](references/review-rubric.md)
+- Catalog, run, task, result, and scorecard artifact shapes: [references/schemas.md](references/schemas.md)
+- Legacy Markdown history import/export: [references/usage-log-template.md](references/usage-log-template.md)
 
-If prices are `null`, `TODO`, blank, or stale-looking, do not invent exact costs. Use relative language such as cheap, balanced, premium, fast, or slower, based on the catalog rows and capability scores.
+## Operate the lifecycle
 
-## Task scoring
+Use this state flow:
 
-Score each dimension as `0` low, `1` medium, or `2` high:
+`assessed → planned → awaiting_approval → prepared → running → verifying → reviewing → repairing → integrating → completed`
 
-- `Ambiguity`: unclear requirements, product choices, or missing acceptance criteria.
-- `Repo breadth`: number of packages, languages, services, or files likely touched.
-- `Implementation risk`: behavior changes, migrations, concurrency, performance, auth, payments, or public API impact.
-- `Test/debug burden`: unknown failing state, flaky tests, integration tests, or hard reproduction.
-- `Security/data risk`: secrets, permissions, privacy, destructive operations, financial/legal/medical impact.
-- `Context length`: large codebase, long logs, large diffs, or many references.
+`repairing` returns to `verifying`; allow at most two repair cycles. Enter `blocked`, `failed`, or `cancelled` as defined in the workflow reference.
 
-Also estimate cache posture:
+### Before approval
 
-- `Cold`: little reusable context is expected.
-- `Warm`: some files, instructions, or dependency context may be reused.
-- `Hot`: repeated work in the same repo/session where most prompt context is likely cached.
+While Plan Mode is active:
 
-Classify the task:
+1. Explore the repository and environment with read-only actions.
+2. Run only read-only commands such as `doctor`, `assess`, and `catalog validate`.
+3. Score all eight difficulty dimensions, probe executor/model eligibility, and choose the cheapest route that clears every capability and safety threshold.
+4. Produce a decision-complete implementation and test plan plus the exact routing section below.
+5. Stop at `awaiting_approval`. Do not create `.agent-routing/`, worktrees, branches, task files, or any implementation change.
 
-- `Tiny`: total 0-2 and no high-risk dimension.
-- `Standard`: total 3-5 and no high security/data risk.
-- `Hard`: total 6-8, broad context, or meaningful debugging/architecture work.
-- `Critical`: total 9+ or any high security/data risk, irreversible migration, auth/payment change, or high-stakes review.
+Treat the user's explicit approval of that plan as the single execution gate. Hash the exact approved plan. A material scope, interface, safety, or test change invalidates the hash and returns the run to `awaiting_approval`.
 
-## Model selection
+### After approval
 
-Filter the catalog before choosing:
+1. Run `prepare` with the approved plan hash.
+2. Before every delegation, create `task-brief.md`, `test-plan.md`, and `task.json` that satisfy the delegation contract. Do not delegate from a short chat prompt alone.
+3. Run implementation only in isolated task worktrees. Serialize writers whose allowed paths overlap. Never copy uncommitted user changes implicitly.
+4. Require `result.json` and `delivery-report.md` from every implementer/tester, then run objective checks.
+5. Give reviewers identity-blind evidence packages. Require the configured independent reviewer count and `review-scorecard.md` plus `review-scorecard.json`.
+6. Repair at most twice. Integrate only verified commits into `codex/orchestrator/<run-id>/integration`.
+7. Complete only when all tests pass, no High/Critical finding remains, and quality is at least 80/100. Record project evidence and the optional anonymized global outcome.
 
-- Exclude rows whose availability is `disabled`.
-- Treat rows whose availability is `manual` as planning-only unless the user explicitly says that model or provider route is configured for this Claude Code session.
-- Exclude rows whose `Avoid for` clearly matches the task.
-- Require enough context tier for the expected context length.
-- Require capability scores that clear the task class:
-  - `Tiny`: coding/reasoning/review scores of at least 2 where relevant.
-  - `Standard`: coding and reasoning scores of at least 3.
-  - `Hard`: coding and reasoning scores of at least 4; review at least 4 when review is needed.
-  - `Critical`: use the strongest available model for the risky phase, or add a stronger review/escalation phase.
+Do not merge into the user's branch, push, open a pull request, deploy, install missing executors, modify provider credentials, or write API keys.
 
-Choose the cheapest eligible model when numeric prices are available. If prices are not filled, choose the lowest-capability tier that still clears the threshold, using the catalog order and model notes as tie breakers.
+## Use the router CLI
 
-When numeric prices are available, compare input cost using both uncached/cache-miss input price and cached/cache-hit input price from the catalog. Favor models with better cached-input economics for warm or hot tasks when the quality threshold is still met.
-
-Use outcome history as a quality correction:
-
-- Prefer a cheaper eligible model when similar recent tasks averaged effect score `4` or higher without escalation.
-- Escalate one tier or add a stronger review when similar recent tasks averaged below `3`, required rework, or repeatedly hit escalation triggers.
-- Do not let historical savings override the task class thresholds or safety guardrails.
-
-Prefer one model for narrow work. Recommend multiple models only when phases have meaningfully different needs, such as cheap repo exploration, balanced implementation, and premium architecture or final review.
-
-## Advisor agent
-
-For broad, ambiguous, expensive, or high-risk plans, use the `model-routing-advisor` agent. Pass it:
-
-- The user task.
-- Relevant repo observations.
-- The current model catalog rows.
-- Any budget, latency, or quality preference the user stated.
-
-The advisor is read-only and should return a recommendation, not implement code.
-
-## Plan output
-
-Add a `Model Routing` section to the plan. Include these labels exactly:
-
-- `Task class`
-- `Selected model(s)`
-- `Why this is sufficient`
-- `Agent/delegation plan`
-- `Cost/latency posture`
-- `Escalation triggers`
-
-Keep the section concise. Mention exact prices only when cache-miss input, cache-hit input, and output prices are filled with numeric values in the catalog.
-
-## Task-end accounting
-
-At the end of each coding task, append or ask the user to append a row to project-local `.claude/model-routing-outcomes.md`. If the file does not exist, create it from `${CLAUDE_SKILL_DIR}/references/usage-log-template.md`.
-
-Record:
-
-- Date and task summary.
-- Task class and selected model(s).
-- Actual model(s) used.
-- Cache-miss input tokens, cache-hit input tokens, output tokens, and cache hit rate.
-- Estimated cost per model and total estimated cost.
-- Whether escalation or rework happened.
-- Human effectiveness score from `1` poor to `5` excellent.
-- Short lesson for future routing.
-
-Cache hit rate formula:
+Run `node <skill-dir>/scripts/router.mjs <command> --help` for authoritative arguments. The public commands are:
 
 ```text
-cache_hit_rate = cache_hit_input_tokens / (cache_hit_input_tokens + cache_miss_input_tokens)
+doctor
+assess
+prepare --approved-plan-hash <sha256>
+run
+status
+cancel
+resume
+score
+history summarize
+history import-md
+catalog validate
+catalog sync-md
 ```
 
-Estimated cost formula:
+`doctor`, `assess`, `status`, `history summarize`, and `catalog validate` are read-only. Mutating commands require an approved prepared run where applicable. Do not infer executor availability from catalog examples; `doctor` must confirm installation, authentication, minimum version, and model access.
 
-```text
-input_cost = cache_miss_input_tokens / 1_000_000 * input_cache_miss_price
-           + cache_hit_input_tokens / 1_000_000 * input_cache_hit_price
-output_cost = output_tokens / 1_000_000 * output_price
-total_cost = input_cost + output_cost
+Normal `doctor` does not call paid models. Use paid access probing only when the user explicitly authorizes it and both `SAVE_MONEY_ROUTER_ENABLE_PAID_SMOKE=1` and `--paid-smoke <model-key>` are present. `assess` may consume that result through `--doctor-report`; the report catalog hash and eligible model statuses become part of the approved plan. `run` automatically proceeds through scoring, bounded repair, isolated integration, and integration checks unless it reaches a terminal failure/block/cancellation.
+
+## Emit the routing decision
+
+Include this section in every plan and keep these labels exact:
+
+```markdown
+## Model Routing
+
+- `Task class`: ...
+- `Selected model(s)`: ...
+- `Why this is sufficient`: ...
+- `Agent/delegation plan`: ...
+- `Cost/latency posture`: ...
+- `Escalation triggers`: ...
 ```
 
-If token counts or numeric prices are unavailable, record `unknown` and keep the human score plus lesson. Ask the human for the effectiveness score before considering the task complete.
+State probe/manual/unavailable limitations. Mention exact cost only when the catalog has numeric cache-miss input, cache-hit input, and output prices. Never fabricate availability, usage, cost, tests, review independence, or human scores.
 
-## Visual catalog editor
+## Enforce controller boundaries
 
-For manual model maintenance, use `${CLAUDE_SKILL_DIR}/../../assets/model-catalog-editor.html` from the plugin package. It edits `model-catalog.json`, generates the Markdown mirror, and builds task outcome log rows.
-
-## Guardrails
-
-- Do not claim Claude Code can switch to a model unless the catalog row names a Claude Code alias or full model ID that is actually usable in the current setup.
-- External/provider-routed rows are planning-only unless the user has configured a router such as Claude Code Router.
-- Do not let cost optimization skip tests, reviews, or safety checks required by the task.
-- If all eligible models are disabled or underspecified, say so and recommend the minimum catalog update needed.
-- Do not fabricate token usage, cache hit rate, cost, or human effectiveness score. Use observed usage data when available; otherwise write `unknown` and ask for the missing human score.
+- Codex owns requirements, planning, decomposition, routing, acceptance criteria, integration decisions, and final user reporting.
+- Downstream agents receive bounded roles, paths, permissions, tests, and schemas; they do not silently expand scope or replace the approved plan.
+- Tiny/Standard tasks require one reviewer independent of the implementer. Hard/Critical tasks require two, with at least one different provider; use the documented ordinary-task downgrade only when allowed and disclose it.
+- Objective test evidence overrides model opinions. History may improve selection but never lower safety, testing, or review thresholds.
+- Preserve logs, patches, session IDs, and worktrees on cancellation, timeout, or failure unless the user explicitly requests cleanup.

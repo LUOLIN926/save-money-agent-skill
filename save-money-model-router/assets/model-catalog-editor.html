@@ -529,7 +529,7 @@
       <div class="topbar-inner">
         <div class="brand">
           <h1>Save Money Model Router</h1>
-          <p>Visual editor for model prices, cache economics, capability scores, and routing outcomes.</p>
+          <p>Visual editor for executor profiles, model capabilities, routing policy, and anonymous outcomes.</p>
         </div>
         <div class="toolbar">
           <button class="btn" id="openJsonBtn" type="button" title="Open a model-catalog.json file">
@@ -550,18 +550,37 @@
           </button>
         </div>
         <input class="hidden-input" id="fileInput" type="file" accept="application/json,.json">
+        <input class="hidden-input" id="outcomeFileInput" type="file" accept="application/x-ndjson,application/json,.jsonl,.ndjson">
       </div>
     </header>
 
     <main class="shell">
       <section class="main-panel">
         <nav class="tabs" aria-label="Editor tabs">
-          <button class="tab" type="button" id="catalogTab" aria-selected="true" aria-controls="catalogPanel">Model Catalog</button>
+          <button class="tab" type="button" id="executorsTab" aria-selected="true" aria-controls="executorsPanel">Executors</button>
+          <button class="tab" type="button" id="catalogTab" aria-selected="false" aria-controls="catalogPanel">Model Catalog</button>
+          <button class="tab" type="button" id="policyTab" aria-selected="false" aria-controls="policyPanel">Routing Policy</button>
           <button class="tab" type="button" id="outcomesTab" aria-selected="false" aria-controls="outcomesPanel">Task Outcomes</button>
           <button class="tab" type="button" id="markdownTab" aria-selected="false" aria-controls="markdownPanel">Markdown Mirror</button>
         </nav>
 
-        <div class="panel-body" id="catalogPanel">
+        <div class="panel-body" id="executorsPanel">
+          <div class="section-head">
+            <div>
+              <h2>Executor profiles</h2>
+              <p>Describe runnable CLI adapters and argv defaults. Authentication remains in each tool's own configuration.</p>
+            </div>
+            <button class="btn" id="addExecutorBtn" type="button">Add executor</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Adapter</th><th>Executable</th><th>Arguments (one per line)</th><th>Minimum version</th><th>Output</th><th>Availability</th><th>Notes</th><th></th></tr></thead>
+              <tbody id="executorRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-body hide" id="catalogPanel">
           <div class="section-head">
             <div>
               <h2>Model catalog</h2>
@@ -577,18 +596,23 @@
               <thead>
                 <tr>
                   <th>Model key</th>
+                  <th>Executor</th>
                   <th>Provider</th>
-                  <th>Claude Code alias</th>
+                  <th>Model ID / alias</th>
+                  <th>Profile</th>
+                  <th>Minimum executor</th>
                   <th>Cache miss input</th>
                   <th>Cache hit input</th>
                   <th>Output</th>
                   <th>Speed</th>
                   <th>Context</th>
+                  <th>Planning</th>
                   <th>Coding</th>
                   <th>Reasoning</th>
+                  <th>Testing</th>
                   <th>Review</th>
                   <th>Strengths</th>
-                  <th>Avoid for</th>
+                  <th>Avoid for / risk constraints</th>
                   <th>Availability</th>
                   <th></th>
                 </tr>
@@ -598,13 +622,44 @@
           </div>
         </div>
 
+        <div class="panel-body hide" id="policyPanel">
+          <div class="section-head">
+            <div>
+              <h2>Routing policy</h2>
+              <p>Quality and safety thresholds are hard gates. Cost is only a tie-breaker among eligible routes.</p>
+            </div>
+            <button class="btn" id="resetPolicyBtn" type="button">Reset policy</button>
+          </div>
+          <div class="form-grid">
+            <label>Tiny maximum<input class="field" data-policy-path="difficulty.thresholds.Tiny.max" type="number" min="0" max="24"></label>
+            <label>Standard maximum<input class="field" data-policy-path="difficulty.thresholds.Standard.max" type="number" min="0" max="24"></label>
+            <label>Hard maximum<input class="field" data-policy-path="difficulty.thresholds.Hard.max" type="number" min="0" max="24"></label>
+            <label>Quality threshold<input class="field" data-policy-path="quality_gate.minimum_total" type="number" min="0" max="100"></label>
+            <label>Read concurrency<input class="field" data-policy-path="concurrency.max_read_only_tasks" type="number" min="1" max="16"></label>
+            <label>Write concurrency<input class="field" data-policy-path="concurrency.max_write_tasks" type="number" min="1" max="16"></label>
+            <label>Transient retries<input class="field" data-policy-path="execution.transient_start_retries" type="number" min="0" max="5"></label>
+            <label>Maximum repairs<input class="field" data-policy-path="execution.max_repair_cycles" type="number" min="0" max="5"></label>
+            <label>Tiny reviewers<input class="field" data-policy-path="reviewer_independence.Tiny.reviewers" type="number" min="1" max="5"></label>
+            <label>Standard reviewers<input class="field" data-policy-path="reviewer_independence.Standard.reviewers" type="number" min="1" max="5"></label>
+            <label>Hard reviewers<input class="field" data-policy-path="reviewer_independence.Hard.reviewers" type="number" min="1" max="5"></label>
+            <label>Critical reviewers<input class="field" data-policy-path="reviewer_independence.Critical.reviewers" type="number" min="1" max="5"></label>
+            <label>Hard cross-provider minimum<input class="field" data-policy-path="reviewer_independence.Hard.minimum_different_provider_reviewers" type="number" min="0" max="5"></label>
+            <label>Critical cross-provider minimum<input class="field" data-policy-path="reviewer_independence.Critical.minimum_different_provider_reviewers" type="number" min="0" max="5"></label>
+            <label>History minimum samples<input class="field" data-policy-path="history.minimum_similar_samples" type="number" min="1"></label>
+            <label>Virtual prior samples<input class="field" data-policy-path="history.virtual_prior_samples" type="number" min="0"></label>
+            <label>History half-life days<input class="field" data-policy-path="history.half_life_days" type="number" min="1"></label>
+            <label>Anonymous global history<select data-policy-path="history.global_enabled"><option value="true">enabled</option><option value="false">disabled</option></select></label>
+            <label class="span-4">Critical planner policy<textarea class="wide-text" data-policy-path="planner.by_class.Critical"></textarea></label>
+          </div>
+        </div>
+
         <div class="panel-body hide" id="outcomesPanel">
           <div class="section-head">
             <div>
-              <h2>Task outcome row</h2>
-              <p>Generate one Markdown row for <code>.claude/model-routing-outcomes.md</code>.</p>
+              <h2>Anonymous task outcome</h2>
+              <p>Build JSONL history without prompts, repository paths, source code, credentials, or authentication data.</p>
             </div>
-            <button class="btn" id="resetOutcomeBtn" type="button">Reset form</button>
+            <div class="toolbar"><button class="btn" id="importOutcomesBtn" type="button">Import JSONL</button><button class="btn" id="downloadOutcomesBtn" type="button">Download JSONL</button><button class="btn" id="resetOutcomeBtn" type="button">Reset form</button></div>
           </div>
 
           <div class="form-grid">
@@ -619,27 +674,24 @@
                 <option>Critical</option>
               </select>
             </label>
-            <label>Pricing model
+            <label>Model
               <select id="pricingModel"></select>
             </label>
-            <label>Effect score
-              <select id="effectScore">
-                <option value="">unknown</option>
-                <option value="1">1 - poor</option>
-                <option value="2">2 - weak</option>
-                <option value="3">3 - acceptable</option>
-                <option value="4">4 - good</option>
-                <option value="5">5 - excellent</option>
-              </select>
+            <label>Role
+              <select id="outcomeRole"><option>planner</option><option selected>implementer</option><option>tester</option><option>reviewer</option><option>integrator</option></select>
             </label>
-            <label class="span-2">Task summary
-              <input class="field" id="taskSummary" type="text" placeholder="Normal feature with tests">
-            </label>
-            <label>Planned model(s)
-              <input class="field" id="plannedModels" type="text" placeholder="sonnet">
-            </label>
-            <label>Actual model(s)
-              <input class="field" id="actualModels" type="text" placeholder="sonnet">
+            <label>Language tag<input class="field" id="featureLanguage" placeholder="typescript"></label>
+            <label>Task type tag<input class="field" id="featureTaskType" placeholder="feature"></label>
+            <label>Risk tag<input class="field" id="featureRisk" placeholder="normal"></label>
+            <label>Test type tag<input class="field" id="featureTestType" placeholder="unit+integration"></label>
+            <label>Context tier<select id="featureContext"><option>small</option><option selected>medium</option><option>large</option><option>very-large</option></select></label>
+            <label>Quality score<input class="field" id="qualityScore" type="number" min="0" max="100" step="1"></label>
+            <label>Required tests<select id="objectiveChecks"><option value="true">passed</option><option value="false">failed</option></select></label>
+            <label>Repair cycles<input class="field" id="repairCycles" type="number" min="0" max="2" step="1" value="0"></label>
+            <label>Final status<select id="finalStatus"><option>completed</option><option>blocked</option><option>failed</option><option>cancelled</option></select></label>
+            <label>Latency (ms)<input class="field" id="latencyMs" type="number" min="0" step="1"></label>
+            <label>Human score (optional)
+              <select id="humanScore"><option value="">unknown</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
             </label>
             <label>Cache miss input tokens
               <input class="field" id="missTokens" type="number" min="0" step="1" placeholder="unknown">
@@ -650,15 +702,10 @@
             <label>Output tokens
               <input class="field" id="outputTokens" type="number" min="0" step="1" placeholder="unknown">
             </label>
-            <label>Escalated or reworked?
-              <select id="reworked">
-                <option>unknown</option>
-                <option>no</option>
-                <option>yes</option>
-              </select>
-            </label>
-            <label class="span-4">Lesson for future routing
-              <input class="field" id="lesson" type="text" placeholder="Sonnet was enough; keep haiku for exploration only.">
+            <label>Reworked?<select id="reworked"><option value="false">no</option><option value="true">yes</option></select></label>
+            <label>Escalated?<select id="escalated"><option value="false">no</option><option value="true">yes</option></select></label>
+            <label class="span-4">Local Markdown note (excluded from global JSONL)
+              <input class="field" id="lesson" type="text" placeholder="Balanced model cleared the quality gate without rework.">
             </label>
           </div>
 
@@ -681,11 +728,13 @@
           </div>
 
           <div class="toolbar">
-            <button class="btn primary" id="buildOutcomeBtn" type="button">Build outcome row</button>
-            <button class="btn" id="copyOutcomeBtn" type="button">Copy row</button>
+            <button class="btn primary" id="buildOutcomeBtn" type="button">Append JSONL record</button>
+            <button class="btn" id="copyOutcomeBtn" type="button">Copy latest JSON</button>
+            <button class="btn" id="copyOutcomeMarkdownBtn" type="button">Copy Markdown row</button>
           </div>
           <div class="output-area">
-            <textarea id="outcomeRow" readonly></textarea>
+            <textarea id="outcomeRow" spellcheck="false" aria-label="Outcome JSONL records"></textarea>
+            <textarea id="outcomeMarkdown" readonly aria-label="Readable Markdown outcome row"></textarea>
           </div>
         </div>
 
@@ -709,9 +758,9 @@
       <aside class="side-panel">
         <h2>Catalog summary</h2>
         <div class="metric">
-          <div class="metric-label">Models</div>
-          <div class="metric-value" id="modelCount">0</div>
-          <div class="metric-note" id="availabilitySummary">No models loaded</div>
+          <div class="metric-label">Executors / models</div>
+          <div class="metric-value" id="modelCount">0 / 0</div>
+          <div class="metric-note" id="availabilitySummary">Nothing loaded</div>
         </div>
         <div class="metric">
           <div class="metric-label">Cheapest eligible sample</div>
@@ -729,649 +778,978 @@
   </div>
 
   <script>
-    const defaultCatalog = {
-      version: "1.0",
-      models: [
-        {
-          model_key: "haiku",
-          provider: "anthropic",
-          claude_code_model: "haiku",
-          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
-          speed_tier: "fast",
-          context_tier: "medium",
-          scores: { coding: 2, reasoning: 2, review: 2 },
-          strengths: "Cheap exploration, simple edits, grep summaries, low-risk mechanical checks",
-          avoid_for: "Architecture decisions, security-sensitive changes, subtle debugging, public API design",
-          availability: "enabled"
+    (() => {
+      "use strict";
+
+      const defaultPolicy = {
+        difficulty: {
+          dimensions: ["ambiguity", "repository_breadth", "implementation_risk", "test_debug_burden", "security_data_risk", "context_size", "task_dependencies", "external_environment"],
+          score_min: 0,
+          score_max: 3,
+          thresholds: {
+            Tiny: { min: 0, max: 5 },
+            Standard: { min: 6, max: 10 },
+            Hard: { min: 11, max: 16 },
+            Critical: { min: 17, max: 24 }
+          },
+          force_critical_if: ["irreversible_change_score_3", "security_score_3", "authentication_score_3", "payment_score_3", "secrets_or_sensitive_data_score_3", "destructive_data_handling_score_3"]
         },
-        {
-          model_key: "sonnet",
-          provider: "anthropic",
-          claude_code_model: "sonnet",
-          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
-          speed_tier: "balanced",
-          context_tier: "large",
-          scores: { coding: 4, reasoning: 4, review: 4 },
-          strengths: "Default implementation, normal feature planning, debugging, tests, refactors, code review",
-          avoid_for: "Very high-stakes security review or deep architecture disputes without escalation",
-          availability: "enabled"
+        quality_thresholds: {
+          Tiny: { planner: { planning: 2, reasoning: 2 }, implementer: { coding: 2, reasoning: 2 }, tester: { testing: 2 }, reviewer: { review: 2 } },
+          Standard: { planner: { planning: 3, reasoning: 3 }, implementer: { coding: 3, reasoning: 3 }, tester: { testing: 3 }, reviewer: { review: 3, reasoning: 3 } },
+          Hard: { planner: { planning: 4, reasoning: 4 }, implementer: { coding: 4, reasoning: 4 }, tester: { testing: 4 }, reviewer: { review: 4, reasoning: 4 } },
+          Critical: { planner: { planning: 5, reasoning: 5 }, implementer: { coding: 5, reasoning: 5 }, tester: { testing: 5 }, reviewer: { review: 5, reasoning: 4 } }
         },
-        {
-          model_key: "opus",
-          provider: "anthropic",
-          claude_code_model: "opus",
-          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
-          speed_tier: "slower",
-          context_tier: "large",
-          scores: { coding: 5, reasoning: 5, review: 5 },
-          strengths: "Architecture, complex debugging, risky migrations, security-sensitive review, final quality pass",
-          avoid_for: "Routine edits, bulk exploration, or tasks where cheaper models clearly suffice",
-          availability: "enabled"
+        planner: {
+          controller: "codex",
+          by_class: {
+            Tiny: "lowest-cost eligible Codex",
+            Standard: "lowest-cost eligible Codex",
+            Hard: "high-capability Codex with high or xhigh reasoning",
+            Critical: "GPT-5.6 Sol xhigh/max when available, otherwise strongest eligible Codex equivalent"
+          },
+          downstream_planning_allowed: false
         },
-        {
-          model_key: "example-external-coder",
-          provider: "external-provider",
-          claude_code_model: "provider,model-name",
-          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
-          speed_tier: "balanced",
-          context_tier: "large",
-          scores: { coding: 4, reasoning: 3, review: 3 },
-          strengths: "Placeholder for a router-backed coding model",
-          avoid_for: "Direct Claude Code use without router setup",
-          availability: "manual"
+        selection: {
+          strategy: "cheapest_eligible",
+          quality_before_cost: true,
+          history_is_bounded_tiebreaker: true,
+          unknown_price_behavior: "use lowest capability tier that clears thresholds, then catalog order",
+          latency_tiebreaker: "prefer faster only after quality and cost tie"
+        },
+        concurrency: { max_read_only_tasks: 3, max_write_tasks: 2, overlapping_write_paths: "serialize" },
+        execution: {
+          transient_start_retries: 1,
+          max_repair_cycles: 2,
+          preserve_evidence_on_stop: true,
+          integration_branch_pattern: "codex/orchestrator/<run-id>/integration",
+          merge_to_user_branch: false,
+          push_or_open_pr: false
+        },
+        reviewer_independence: {
+          Tiny: { reviewers: 1, independent_from_implementer: true, same_provider_different_model_fallback: true, fallback_must_be_disclosed: true },
+          Standard: { reviewers: 1, independent_from_implementer: true, same_provider_different_model_fallback: true, fallback_must_be_disclosed: true },
+          Hard: { reviewers: 2, independent_from_implementer: true, minimum_different_provider_reviewers: 1, same_provider_fallback: false },
+          Critical: { reviewers: 2, independent_from_implementer: true, minimum_different_provider_reviewers: 1, same_provider_fallback: false }
+        },
+        quality_gate: {
+          minimum_total: 80,
+          weights: { correctness: 40, tests: 20, safety: 15, maintainability: 15, contract: 10 },
+          all_required_tests_must_pass: true,
+          maximum_open_finding_severity: "Medium",
+          objective_evidence_overrides_model_score: true
+        },
+        history: {
+          project_path: ".agent-routing/runs/<run-id>/outcome.jsonl",
+          global_path: "~/.codex/model-routing/outcomes.jsonl",
+          global_enabled: true,
+          global_anonymous_only: true,
+          minimum_similar_samples: 3,
+          virtual_prior_samples: 5,
+          virtual_prior_success: 0.8,
+          half_life_days: 90,
+          similarity_threshold: 0.6,
+          never_lower_safety_threshold: true
         }
-      ],
-      outcome_schema: {
-        recommended_path: ".claude/model-routing-outcomes.md",
-        effect_score_scale: {
-          "1": "poor; wrong direction or heavy rework",
-          "2": "weak; useful fragments but significant correction needed",
-          "3": "acceptable; completed with normal review or small fixes",
-          "4": "good; completed cleanly with minor edits",
-          "5": "excellent; fast, accurate, and confidently usable"
-        },
-        fields: [
-          "date",
-          "task_summary",
-          "task_class",
-          "planned_models",
-          "actual_models",
-          "cache_miss_input_tokens",
-          "cache_hit_input_tokens",
-          "cache_hit_rate",
-          "output_tokens",
-          "estimated_cost",
-          "escalated_or_reworked",
-          "effect_score",
-          "lesson"
-        ]
-      }
-    };
-
-    let catalog = clone(defaultCatalog);
-    let jsonFileHandle = null;
-    let latestOutcomeRow = "";
-
-    const els = {
-      modelRows: document.getElementById("modelRows"),
-      modelCount: document.getElementById("modelCount"),
-      availabilitySummary: document.getElementById("availabilitySummary"),
-      cheapestModel: document.getElementById("cheapestModel"),
-      validationLabel: document.getElementById("validationLabel"),
-      statusList: document.getElementById("statusList"),
-      markdownOutput: document.getElementById("markdownOutput"),
-      pricingModel: document.getElementById("pricingModel"),
-      cacheRate: document.getElementById("cacheRate"),
-      estimatedCost: document.getElementById("estimatedCost"),
-      pricingStatus: document.getElementById("pricingStatus"),
-      outcomeRow: document.getElementById("outcomeRow"),
-      fileInput: document.getElementById("fileInput")
-    };
-
-    function clone(value) {
-      return JSON.parse(JSON.stringify(value));
-    }
-
-    function escapeHtml(value) {
-      return String(value ?? "")
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;")
-        .replaceAll("'", "&#39;");
-    }
-
-    function escapeAttr(value) {
-      return escapeHtml(value);
-    }
-
-    function toNullableNumber(value) {
-      if (value === null || value === undefined || value === "") return null;
-      const number = Number(value);
-      return Number.isFinite(number) ? number : null;
-    }
-
-    function formatPrice(value) {
-      return value === null || value === undefined || value === "" ? "" : String(value);
-    }
-
-    function displayPrice(value) {
-      return value === null || value === undefined || value === "" ? "TODO" : String(value);
-    }
-
-    function normalizeCatalog(input) {
-      const normalized = {
-        version: String(input.version || "1.0"),
-        models: Array.isArray(input.models) ? input.models.map(normalizeModel) : [],
-        outcome_schema: input.outcome_schema || clone(defaultCatalog.outcome_schema)
       };
-      return normalized;
-    }
 
-    function normalizeModel(model) {
-      const pricing = model.pricing || {};
-      const scores = model.scores || {};
-      return {
-        model_key: String(model.model_key || ""),
-        provider: String(model.provider || ""),
-        claude_code_model: String(model.claude_code_model || ""),
-        pricing: {
-          input_cache_miss_per_1m: toNullableNumber(pricing.input_cache_miss_per_1m),
-          input_cache_hit_per_1m: toNullableNumber(pricing.input_cache_hit_per_1m),
-          output_per_1m: toNullableNumber(pricing.output_per_1m)
-        },
-        speed_tier: String(model.speed_tier || "balanced"),
-        context_tier: String(model.context_tier || "medium"),
-        scores: {
-          coding: clampScore(scores.coding),
-          reasoning: clampScore(scores.reasoning),
-          review: clampScore(scores.review)
-        },
-        strengths: String(model.strengths || ""),
-        avoid_for: String(model.avoid_for || ""),
-        availability: String(model.availability || "enabled")
-      };
-    }
-
-    function clampScore(value) {
-      const number = Number(value);
-      if (!Number.isFinite(number)) return 3;
-      return Math.min(5, Math.max(1, Math.round(number)));
-    }
-
-    function render() {
-      renderRows();
-      renderPricingOptions();
-      renderSummary();
-      updateMarkdown();
-      updateOutcomeStats();
-      saveDraft();
-    }
-
-    function renderRows() {
-      els.modelRows.innerHTML = catalog.models.map((model, index) => `
-        <tr data-index="${index}">
-          <td><input class="field" data-path="model_key" value="${escapeAttr(model.model_key)}" placeholder="sonnet"></td>
-          <td><input class="field" data-path="provider" value="${escapeAttr(model.provider)}" placeholder="anthropic"></td>
-          <td><input class="field" data-path="claude_code_model" value="${escapeAttr(model.claude_code_model)}" placeholder="sonnet"></td>
-          <td><input class="price-field field" data-path="pricing.input_cache_miss_per_1m" type="number" min="0" step="0.000001" value="${escapeAttr(formatPrice(model.pricing.input_cache_miss_per_1m))}" placeholder="TODO"></td>
-          <td><input class="price-field field" data-path="pricing.input_cache_hit_per_1m" type="number" min="0" step="0.000001" value="${escapeAttr(formatPrice(model.pricing.input_cache_hit_per_1m))}" placeholder="TODO"></td>
-          <td><input class="price-field field" data-path="pricing.output_per_1m" type="number" min="0" step="0.000001" value="${escapeAttr(formatPrice(model.pricing.output_per_1m))}" placeholder="TODO"></td>
-          <td>
-            <select data-path="speed_tier">
-              ${option("fast", model.speed_tier)}
-              ${option("balanced", model.speed_tier)}
-              ${option("slower", model.speed_tier)}
-            </select>
-          </td>
-          <td>
-            <select data-path="context_tier">
-              ${option("small", model.context_tier)}
-              ${option("medium", model.context_tier)}
-              ${option("large", model.context_tier)}
-              ${option("very-large", model.context_tier)}
-            </select>
-          </td>
-          <td><input class="score-field field" data-path="scores.coding" type="number" min="1" max="5" step="1" value="${model.scores.coding}"></td>
-          <td><input class="score-field field" data-path="scores.reasoning" type="number" min="1" max="5" step="1" value="${model.scores.reasoning}"></td>
-          <td><input class="score-field field" data-path="scores.review" type="number" min="1" max="5" step="1" value="${model.scores.review}"></td>
-          <td><textarea class="wide-text" data-path="strengths">${escapeHtml(model.strengths)}</textarea></td>
-          <td><textarea class="wide-text" data-path="avoid_for">${escapeHtml(model.avoid_for)}</textarea></td>
-          <td>
-            <select data-path="availability">
-              ${option("enabled", model.availability)}
-              ${option("manual", model.availability)}
-              ${option("disabled", model.availability)}
-            </select>
-          </td>
-          <td class="actions"><button class="btn icon danger" type="button" data-delete="${index}" title="Delete model">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M9 7l1-3h4l1 3M7 7l1 14h8l1-14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </button></td>
-        </tr>
-      `).join("");
-    }
-
-    function option(value, current) {
-      const selected = value === current ? " selected" : "";
-      return `<option value="${escapeAttr(value)}"${selected}>${escapeHtml(value)}</option>`;
-    }
-
-    function renderPricingOptions() {
-      const previous = els.pricingModel.value;
-      const options = catalog.models.map((model) => {
-        const label = `${model.model_key || "unnamed"} (${model.provider || "unknown"})`;
-        return `<option value="${escapeAttr(model.model_key)}">${escapeHtml(label)}</option>`;
-      }).join("");
-      els.pricingModel.innerHTML = options || '<option value="">No models</option>';
-      if (catalog.models.some((model) => model.model_key === previous)) {
-        els.pricingModel.value = previous;
+      function clone(value) {
+        return JSON.parse(JSON.stringify(value));
       }
-    }
 
-    function renderSummary() {
-      const validation = validateCatalog();
-      const counts = countAvailability();
-      els.modelCount.textContent = String(catalog.models.length);
-      els.availabilitySummary.textContent = `${counts.enabled} enabled, ${counts.manual} manual, ${counts.disabled} disabled`;
-      els.validationLabel.textContent = validation.errors.length ? "Needs edits" : "Looks good";
-      els.validationLabel.style.color = validation.errors.length ? "var(--danger)" : "var(--accent-dark)";
-      els.statusList.innerHTML = [
-        ...validation.errors.map((message) => status(message, "bad")),
-        ...validation.warnings.map((message) => status(message, "warn")),
-        ...(!validation.errors.length ? [status("Required fields and score ranges are valid.", "good")] : [])
-      ].join("");
-      els.cheapestModel.textContent = estimateCheapest() || "unknown";
-    }
+      function executorTemplate(key, adapter, command, minimumVersion, outputFormat, availability) {
+        return {
+          executor_key: key,
+          adapter,
+          command,
+          args: [],
+          minimum_version: minimumVersion,
+          output_format: outputFormat,
+          availability,
+          roles: adapter === "codex" ? ["planner", "implementer", "tester", "reviewer", "integrator"] : ["implementer", "tester", "reviewer"],
+          capabilities: {
+            structured_output: adapter !== "generic",
+            streaming_json: adapter !== "generic",
+            resume: adapter !== "generic",
+            cancel: true,
+            worktree: adapter !== "generic",
+            model_selection: adapter !== "generic",
+            reasoning_effort: adapter === "codex" || adapter === "claude-code",
+            sandbox: adapter !== "generic"
+          },
+          probe: { version_args: ["--version"], auth_strategy: "tool-managed", model_discovery: "runtime" },
+          defaults: {},
+          notes: ""
+        };
+      }
 
-    function status(message, type) {
-      return `<div class="status ${type}">${escapeHtml(message)}</div>`;
-    }
+      function modelTemplate(key, executorKey, provider, modelId, availability) {
+        return {
+          model_key: key,
+          display_name: key,
+          executor_key: executorKey,
+          provider,
+          model: modelId,
+          profile: null,
+          roles: ["implementer", "tester", "reviewer"],
+          minimum_executor_version: null,
+          availability,
+          availability_requirements: [],
+          pricing: { input_cache_miss_per_1m: null, input_cache_hit_per_1m: null, output_per_1m: null },
+          speed_tier: "balanced",
+          context_tier: "large",
+          context_window_tokens: null,
+          scores: { planning: 3, coding: 3, reasoning: 3, testing: 3, review: 3 },
+          risk_policy: { max_task_class: "Standard", disallow: [] },
+          strengths: "",
+          avoid_for: "",
+          notes: ""
+        };
+      }
 
-    function countAvailability() {
-      return catalog.models.reduce((acc, model) => {
-        acc[model.availability] = (acc[model.availability] || 0) + 1;
-        return acc;
-      }, { enabled: 0, manual: 0, disabled: 0 });
-    }
+      const defaultCatalogV2 = {
+        version: "2.0",
+        updated_at: new Date().toISOString(),
+        currency: "USD",
+        executors: [
+          executorTemplate("codex", "codex", "codex", "0.144.0", "jsonl", "probe"),
+          executorTemplate("claude-code", "claude-code", "claude", null, "jsonl", "probe"),
+          executorTemplate("qoder", "qoder", "qodercli", null, "jsonl", "probe"),
+          executorTemplate("generic", "generic", null, null, "text", "manual")
+        ],
+        models: [
+          modelTemplate("codex-balanced", "codex", "openai", "gpt-5.6-terra", "probe"),
+          modelTemplate("claude-sonnet", "claude-code", "anthropic", "sonnet", "probe"),
+          modelTemplate("qoder-auto", "qoder", "qoder", "auto", "probe"),
+          modelTemplate("glm-5.2-profile", "claude-code", "z-ai", "GLM-5.2", "manual")
+        ],
+        routing_policy: clone(defaultPolicy),
+        outcome_schema: {
+          project_jsonl_path: ".agent-routing/runs/<run-id>/outcome.jsonl",
+          global_jsonl_path: "~/.codex/model-routing/outcomes.jsonl",
+          recommended_path: ".claude/model-routing-outcomes.md",
+          legacy_markdown_role: "import and readable export only; JSONL is authoritative",
+          human_score_optional: true,
+          anonymous_global_fields: ["completed_at", "features.languages", "features.task_type", "features.risk_tags", "features.test_types", "features.context_tier", "features.role", "route.executor_key", "route.model_key", "route.provider", "task_class", "quality_score", "required_tests_passed", "repair_cycles", "final_status", "usage", "escalated", "human_effectiveness_score"],
+          forbidden_global_fields: ["repository_name_or_path", "prompt_or_task_summary", "source_code_or_diff", "artifact_path", "username_or_hostname", "branch_commit_or_session_id", "url_header_or_environment_value", "credential_or_secret"]
+        }
+      };
 
-    function validateCatalog() {
-      const errors = [];
-      const warnings = [];
-      const keys = new Map();
-      catalog.models.forEach((model, index) => {
-        const row = index + 1;
-        if (!model.model_key) errors.push(`Row ${row}: model_key is required.`);
-        if (!model.provider) errors.push(`Row ${row}: provider is required.`);
-        if (!model.claude_code_model) errors.push(`Row ${row}: Claude Code alias/full ID is required.`);
-        if (model.model_key) keys.set(model.model_key, (keys.get(model.model_key) || 0) + 1);
-        ["coding", "reasoning", "review"].forEach((field) => {
-          const score = model.scores[field];
-          if (!Number.isInteger(score) || score < 1 || score > 5) {
-            errors.push(`Row ${row}: ${field} score must be an integer from 1 to 5.`);
+      let catalog = clone(defaultCatalogV2);
+      let jsonFileHandle = null;
+      let outcomeRecords = [];
+      let latestOutcomeJson = "";
+      let latestOutcomeMarkdown = "";
+
+      const byId = (id) => document.getElementById(id);
+      const ui = {
+        executorRows: byId("executorRows"),
+        modelRows: byId("modelRows"),
+        modelCount: byId("modelCount"),
+        availabilitySummary: byId("availabilitySummary"),
+        cheapestModel: byId("cheapestModel"),
+        validationLabel: byId("validationLabel"),
+        statusList: byId("statusList"),
+        markdownOutput: byId("markdownOutput"),
+        pricingModel: byId("pricingModel"),
+        cacheRate: byId("cacheRate"),
+        estimatedCost: byId("estimatedCost"),
+        pricingStatus: byId("pricingStatus"),
+        outcomeRow: byId("outcomeRow"),
+        outcomeMarkdown: byId("outcomeMarkdown"),
+        fileInput: byId("fileInput"),
+        outcomeFileInput: byId("outcomeFileInput")
+      };
+
+      function safeString(value) {
+        return value === null || value === undefined ? "" : String(value);
+      }
+
+      function nullableString(value) {
+        const text = safeString(value).trim();
+        return text ? text : null;
+      }
+
+      function nullableNumber(value) {
+        if (value === null || value === undefined || value === "") return null;
+        const number = Number(value);
+        return Number.isFinite(number) ? number : null;
+      }
+
+      function positiveInteger(value, fallback) {
+        const number = Number(value);
+        return Number.isInteger(number) && number >= 0 ? number : fallback;
+      }
+
+      function booleanValue(value) {
+        return value === true || value === 1 || safeString(value).toLowerCase() === "true" || safeString(value).toLowerCase() === "yes";
+      }
+
+      function score(value, fallback) {
+        const number = Number(value);
+        return Number.isFinite(number) ? Math.max(1, Math.min(5, Math.round(number))) : fallback;
+      }
+
+      function escapeHtml(value) {
+        return safeString(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      function escapeAttr(value) {
+        return escapeHtml(value);
+      }
+
+      function option(value, current, label) {
+        return '<option value="' + escapeAttr(value) + '"' + (value === current ? " selected" : "") + ">" + escapeHtml(label || value) + "</option>";
+      }
+
+      function toStringArray(value) {
+        if (Array.isArray(value)) return value.map(safeString).filter(Boolean);
+        return safeString(value).split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
+      }
+
+      function mergePlain(target, source) {
+        Object.entries(source || {}).forEach(([key, value]) => {
+          if (value && typeof value === "object" && !Array.isArray(value) && target[key] && typeof target[key] === "object" && !Array.isArray(target[key])) {
+            mergePlain(target[key], value);
+          } else {
+            target[key] = clone(value);
           }
         });
-        if (!["enabled", "manual", "disabled"].includes(model.availability)) {
-          errors.push(`Row ${row}: availability must be enabled, manual, or disabled.`);
-        }
-        if (Object.values(model.pricing).some((value) => value === null)) {
-          warnings.push(`Row ${row}: one or more prices are empty and will be treated as TODO.`);
-        }
-      });
-      keys.forEach((count, key) => {
-        if (count > 1) errors.push(`Duplicate model_key: ${key}.`);
-      });
-      return { errors, warnings };
-    }
-
-    function estimateCheapest() {
-      const eligible = catalog.models
-        .filter((model) => model.availability === "enabled")
-        .filter((model) => model.scores.coding >= 3 && model.scores.reasoning >= 3);
-
-      const priced = eligible
-        .map((model) => ({ model, cost: estimateSampleCost(model) }))
-        .filter((entry) => Number.isFinite(entry.cost))
-        .sort((a, b) => a.cost - b.cost);
-
-      if (priced.length) {
-        return `${priced[0].model.model_key} ($${priced[0].cost.toFixed(4)})`;
+        return target;
       }
 
-      const fallback = eligible.sort((a, b) => averageScore(a) - averageScore(b))[0];
-      return fallback ? `${fallback.model_key} (price TODO)` : "";
-    }
-
-    function estimateSampleCost(model) {
-      return computeCost(model, 100000, 400000, 40000);
-    }
-
-    function averageScore(model) {
-      return (model.scores.coding + model.scores.reasoning + model.scores.review) / 3;
-    }
-
-    function computeCost(model, missTokens, hitTokens, outputTokens) {
-      const pricing = model?.pricing || {};
-      const values = [
-        pricing.input_cache_miss_per_1m,
-        pricing.input_cache_hit_per_1m,
-        pricing.output_per_1m,
-        missTokens,
-        hitTokens,
-        outputTokens
-      ];
-      if (values.some((value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)))) {
-        return null;
+      function getPath(object, path) {
+        return path.split(".").reduce((value, key) => value === undefined || value === null ? undefined : value[key], object);
       }
-      return (Number(missTokens) / 1000000 * Number(pricing.input_cache_miss_per_1m))
-        + (Number(hitTokens) / 1000000 * Number(pricing.input_cache_hit_per_1m))
-        + (Number(outputTokens) / 1000000 * Number(pricing.output_per_1m));
-    }
 
-    function setPath(model, path, value) {
-      const parts = path.split(".");
-      let target = model;
-      while (parts.length > 1) {
-        target = target[parts.shift()];
-      }
-      const key = parts[0];
-      if (path.startsWith("pricing.")) {
-        target[key] = toNullableNumber(value);
-      } else if (path.startsWith("scores.")) {
-        target[key] = clampScore(value);
-      } else {
+      function setPath(object, path, value) {
+        const parts = path.split(".");
+        const key = parts.pop();
+        let target = object;
+        parts.forEach((part) => {
+          if (!target[part] || typeof target[part] !== "object") target[part] = {};
+          target = target[part];
+        });
         target[key] = value;
       }
-    }
 
-    function updateMarkdown() {
-      els.markdownOutput.value = buildMarkdown(catalog);
-    }
-
-    function buildMarkdown(data) {
-      const rows = data.models.map((model) => [
-        model.model_key,
-        model.provider,
-        model.claude_code_model,
-        displayPrice(model.pricing.input_cache_miss_per_1m),
-        displayPrice(model.pricing.input_cache_hit_per_1m),
-        displayPrice(model.pricing.output_per_1m),
-        model.speed_tier,
-        model.context_tier,
-        model.scores.coding,
-        model.scores.reasoning,
-        model.scores.review,
-        model.strengths,
-        model.avoid_for,
-        model.availability
-      ].map(markdownCell));
-
-      return `# Model Catalog
-
-Readable mirror for \`model-catalog.json\`, the structured source of truth for cost-aware model routing. Keep exact prices current yourself; leave \`TODO\` when unsure. When prices are unknown, route by capability threshold, speed, context tier, and the row notes instead of inventing costs.
-
-Use \`../../../assets/model-catalog-editor.html\` to edit the JSON visually and regenerate this Markdown mirror.
-
-Scores use a 1-5 scale:
-
-- \`1\`: weak fit
-- \`2\`: simple work
-- \`3\`: normal work
-- \`4\`: strong work
-- \`5\`: strongest/high-stakes work
-
-Context tiers use \`small\`, \`medium\`, \`large\`, or \`very-large\`.
-
-Availability values:
-
-- \`enabled\`: usable now.
-- \`manual\`: planning-only until the user confirms setup or router support.
-- \`disabled\`: do not select.
-
-Pricing columns:
-
-- \`Input cache miss price / 1M tokens\`: price for uncached input tokens.
-- \`Input cache hit price / 1M tokens\`: price for cached input/read tokens.
-- \`Output price / 1M tokens\`: price for generated output tokens.
-
-| Model key | Provider | Claude Code model alias/full ID | Input cache miss price / 1M tokens | Input cache hit price / 1M tokens | Output price / 1M tokens | Speed tier | Context tier | Coding score | Reasoning score | Review score | Strengths | Avoid for | Availability |
-| --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-${rows.map((row) => `| ${row.join(" | ")} |`).join("\n")}
-`;
-    }
-
-    function markdownCell(value) {
-      return String(value ?? "")
-        .replaceAll("|", "\\|")
-        .replaceAll("\n", " ")
-        .trim();
-    }
-
-    function currentJson() {
-      return JSON.stringify(normalizeCatalog(catalog), null, 2) + "\n";
-    }
-
-    function download(name, content, type) {
-      const blob = new Blob([content], { type });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    }
-
-    async function openJson() {
-      if ("showOpenFilePicker" in window) {
-        const [handle] = await window.showOpenFilePicker({
-          types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
-          multiple: false
+      function migrateV1(input) {
+        const legacyModels = Array.isArray(input.models) ? input.models : [];
+        const migrated = Object.assign({}, clone(input), clone(defaultCatalogV2));
+        migrated.updated_at = new Date().toISOString();
+        migrated.executors = [executorTemplate("claude-code", "claude-code", "claude", null, "jsonl", "probe")];
+        migrated.models = legacyModels.map((legacy) => {
+          const row = Object.assign({}, clone(legacy), modelTemplate(
+              safeString(legacy.model_key),
+              "claude-code",
+              safeString(legacy.provider),
+              safeString(legacy.claude_code_model || legacy.model),
+              legacy.availability === "enabled" ? "probe" : safeString(legacy.availability || "manual")
+            ));
+          row.display_name = safeString(legacy.display_name || legacy.model_key);
+          row.pricing = clone(legacy.pricing || row.pricing);
+          row.speed_tier = safeString(legacy.speed_tier || row.speed_tier);
+          row.context_tier = safeString(legacy.context_tier || row.context_tier);
+          row.scores.planning = score(legacy.scores && legacy.scores.reasoning, 3);
+          row.scores.coding = score(legacy.scores && legacy.scores.coding, 3);
+          row.scores.reasoning = score(legacy.scores && legacy.scores.reasoning, 3);
+          row.scores.testing = score(legacy.scores && (legacy.scores.testing || Math.round(((legacy.scores.coding || 3) + (legacy.scores.review || 3)) / 2)), 3);
+          row.scores.review = score(legacy.scores && legacy.scores.review, 3);
+          row.strengths = safeString(legacy.strengths);
+          row.avoid_for = safeString(legacy.avoid_for);
+          row.notes = "Migrated from catalog v1.";
+          return row;
         });
-        jsonFileHandle = handle;
-        const file = await handle.getFile();
-        await loadJsonText(await file.text());
-      } else {
-        els.fileInput.click();
+        migrated.outcome_schema = Object.assign({}, migrated.outcome_schema, input.outcome_schema || {});
+        return migrated;
       }
-    }
 
-    async function loadJsonText(text) {
-      const parsed = JSON.parse(text);
-      catalog = normalizeCatalog(parsed);
-      render();
-    }
+      function normalizeExecutor(raw) {
+        const key = safeString(raw.executor_key || raw.executor_id || raw.id);
+        const adapterRaw = safeString(raw.adapter || raw.type || "generic");
+        const adapter = adapterRaw === "claude" ? "claude-code" : adapterRaw;
+        const row = Object.assign({}, clone(raw), executorTemplate(
+            key,
+            ["codex", "claude-code", "qoder", "generic"].includes(adapter) ? adapter : "generic",
+            nullableString(raw.command),
+            nullableString(raw.minimum_version || raw.min_version),
+            safeString(raw.output_format || "jsonl"),
+            safeString(raw.availability || "manual")
+          ));
+        row.args = toStringArray(raw.args || (raw.defaults && raw.defaults.args));
+        row.roles = toStringArray(raw.roles || row.roles);
+        row.capabilities = Object.assign(row.capabilities, raw.capabilities || {});
+        row.probe = Object.assign(row.probe, raw.probe || {});
+        row.defaults = Object.assign({}, raw.defaults || {});
+        row.notes = safeString(raw.notes);
+        return row;
+      }
 
-    async function saveJson() {
-      const content = currentJson();
-      if ("showSaveFilePicker" in window) {
-        const handle = jsonFileHandle || await window.showSaveFilePicker({
-          suggestedName: "model-catalog.json",
-          types: [{ description: "JSON", accept: { "application/json": [".json"] } }]
+      function normalizeModel(raw) {
+        const row = Object.assign({}, clone(raw), modelTemplate(
+            safeString(raw.model_key),
+            safeString(raw.executor_key || raw.executor_id || "claude-code"),
+            safeString(raw.provider),
+            nullableString(raw.model || raw.model_id || raw.claude_code_model),
+            safeString(raw.availability || "manual")
+          ));
+        row.display_name = safeString(raw.display_name || raw.model_key);
+        row.profile = nullableString(raw.profile);
+        row.roles = toStringArray(raw.roles || row.roles);
+        row.minimum_executor_version = nullableString(raw.minimum_executor_version || raw.min_executor_version);
+        row.availability_requirements = toStringArray(raw.availability_requirements);
+        row.pricing = {
+          input_cache_miss_per_1m: nullableNumber(raw.pricing && raw.pricing.input_cache_miss_per_1m),
+          input_cache_hit_per_1m: nullableNumber(raw.pricing && raw.pricing.input_cache_hit_per_1m),
+          output_per_1m: nullableNumber(raw.pricing && raw.pricing.output_per_1m)
+        };
+        row.speed_tier = safeString(raw.speed_tier || "balanced");
+        row.context_tier = safeString(raw.context_tier || "medium");
+        row.context_window_tokens = nullableNumber(raw.context_window_tokens);
+        const scores = raw.scores || {};
+        row.scores = {
+          planning: score(scores.planning || scores.reasoning, 3),
+          coding: score(scores.coding, 3),
+          reasoning: score(scores.reasoning, 3),
+          testing: score(scores.testing || Math.round(((scores.coding || 3) + (scores.review || 3)) / 2), 3),
+          review: score(scores.review, 3)
+        };
+        row.risk_policy = Object.assign(row.risk_policy, raw.risk_policy || {});
+        row.risk_policy.disallow = toStringArray(row.risk_policy.disallow);
+        row.strengths = safeString(raw.strengths);
+        row.avoid_for = safeString(raw.avoid_for);
+        row.notes = safeString(raw.notes);
+        return row;
+      }
+
+      function normalizePolicy(raw) {
+        const policy = clone(defaultPolicy);
+        mergePlain(policy, raw || {});
+        const oldThresholds = raw && (raw.task_thresholds || (raw.difficulty && raw.difficulty.thresholds));
+        if (oldThresholds) {
+          const tinyMax = oldThresholds.tiny_max;
+          const standardMax = oldThresholds.standard_max;
+          const hardMax = oldThresholds.hard_max;
+          if (tinyMax !== undefined) policy.difficulty.thresholds.Tiny.max = positiveInteger(tinyMax, 5);
+          if (standardMax !== undefined) policy.difficulty.thresholds.Standard.max = positiveInteger(standardMax, 10);
+          if (hardMax !== undefined) policy.difficulty.thresholds.Hard.max = positiveInteger(hardMax, 16);
+        }
+        const rawExecution = raw && raw.execution || {};
+        const rawConcurrency = raw && raw.concurrency || {};
+        const rawReviewers = raw && raw.reviewer_independence || {};
+        const rawHistory = raw && raw.history || {};
+        if (raw && raw.transient_retries !== undefined) policy.execution.transient_start_retries = positiveInteger(raw.transient_retries, 1);
+        if (rawExecution.transient_retries !== undefined) policy.execution.transient_start_retries = positiveInteger(rawExecution.transient_retries, 1);
+        if (raw && raw.max_repairs !== undefined) policy.execution.max_repair_cycles = positiveInteger(raw.max_repairs, 2);
+        if (rawExecution.max_repairs !== undefined) policy.execution.max_repair_cycles = positiveInteger(rawExecution.max_repairs, 2);
+        if (raw && raw.quality_threshold !== undefined) policy.quality_gate.minimum_total = positiveInteger(raw.quality_threshold, 80);
+        if (raw && raw.quality_gate && raw.quality_gate.minimum_score !== undefined) policy.quality_gate.minimum_total = positiveInteger(raw.quality_gate.minimum_score, 80);
+        if (rawConcurrency.read !== undefined) policy.concurrency.max_read_only_tasks = positiveInteger(rawConcurrency.read, 3);
+        if (rawConcurrency.write !== undefined) policy.concurrency.max_write_tasks = positiveInteger(rawConcurrency.write, 2);
+        ["tiny", "standard", "hard", "critical"].forEach((legacyClass) => {
+          if (rawReviewers[legacyClass] !== undefined) policy.reviewer_independence[legacyClass[0].toUpperCase() + legacyClass.slice(1)].reviewers = positiveInteger(rawReviewers[legacyClass], ["tiny", "standard"].includes(legacyClass) ? 1 : 2);
         });
-        const writable = await handle.createWritable();
-        await writable.write(content);
-        await writable.close();
-        jsonFileHandle = handle;
-      } else {
-        download("model-catalog.json", content, "application/json");
+        if (rawHistory.min_samples !== undefined) policy.history.minimum_similar_samples = positiveInteger(rawHistory.min_samples, 3);
+        if (rawHistory.prior_weight !== undefined) policy.history.virtual_prior_samples = positiveInteger(rawHistory.prior_weight, 5);
+        ["tiny_max", "standard_max", "hard_max"].forEach((key) => { delete policy.difficulty.thresholds[key]; });
+        ["read", "write"].forEach((key) => { delete policy.concurrency[key]; });
+        ["transient_retries", "max_repairs"].forEach((key) => { delete policy.execution[key]; });
+        ["tiny", "standard", "hard", "critical", "cross_provider_classes"].forEach((key) => { delete policy.reviewer_independence[key]; });
+        delete policy.quality_gate.minimum_score;
+        delete policy.history.min_samples;
+        delete policy.history.prior_weight;
+        return policy;
       }
-    }
 
-    function addModel() {
-      catalog.models.push(normalizeModel({
-        model_key: "new-model",
-        provider: "provider",
-        claude_code_model: "model-id",
-        pricing: {},
-        scores: { coding: 3, reasoning: 3, review: 3 },
-        speed_tier: "balanced",
-        context_tier: "medium",
-        strengths: "",
-        avoid_for: "",
-        availability: "manual"
-      }));
-      render();
-    }
-
-    function updateOutcomeStats() {
-      const model = catalog.models.find((item) => item.model_key === els.pricingModel.value);
-      const miss = toNullableNumber(document.getElementById("missTokens").value);
-      const hit = toNullableNumber(document.getElementById("hitTokens").value);
-      const out = toNullableNumber(document.getElementById("outputTokens").value);
-      const denominator = Number(miss || 0) + Number(hit || 0);
-      const cacheRate = denominator > 0 && hit !== null ? Number(hit) / denominator : null;
-      const cost = computeCost(model, miss, hit, out);
-      els.cacheRate.textContent = cacheRate === null ? "unknown" : `${(cacheRate * 100).toFixed(1)}%`;
-      els.estimatedCost.textContent = cost === null ? "unknown" : `$${cost.toFixed(6)}`;
-      els.pricingStatus.textContent = model ? model.model_key : "unknown";
-    }
-
-    function buildOutcomeRow() {
-      updateOutcomeStats();
-      const miss = blankUnknown(document.getElementById("missTokens").value);
-      const hit = blankUnknown(document.getElementById("hitTokens").value);
-      const out = blankUnknown(document.getElementById("outputTokens").value);
-      latestOutcomeRow = [
-        document.getElementById("outcomeDate").value || "unknown",
-        document.getElementById("taskSummary").value || "unknown",
-        document.getElementById("taskClass").value || "unknown",
-        document.getElementById("plannedModels").value || "unknown",
-        document.getElementById("actualModels").value || "unknown",
-        miss,
-        hit,
-        els.cacheRate.textContent,
-        out,
-        els.estimatedCost.textContent,
-        document.getElementById("reworked").value || "unknown",
-        document.getElementById("effectScore").value || "unknown",
-        document.getElementById("lesson").value || "unknown"
-      ].map(markdownCell);
-      latestOutcomeRow = `| ${latestOutcomeRow.join(" | ")} |`;
-      els.outcomeRow.value = latestOutcomeRow;
-    }
-
-    function blankUnknown(value) {
-      return value === "" || value === null || value === undefined ? "unknown" : value;
-    }
-
-    function resetOutcomeForm() {
-      document.getElementById("outcomeDate").valueAsDate = new Date();
-      document.getElementById("taskClass").value = "Standard";
-      document.getElementById("taskSummary").value = "";
-      document.getElementById("plannedModels").value = "";
-      document.getElementById("actualModels").value = "";
-      document.getElementById("missTokens").value = "";
-      document.getElementById("hitTokens").value = "";
-      document.getElementById("outputTokens").value = "";
-      document.getElementById("reworked").value = "unknown";
-      document.getElementById("effectScore").value = "";
-      document.getElementById("lesson").value = "";
-      els.outcomeRow.value = "";
-      updateOutcomeStats();
-    }
-
-    async function copyText(text) {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const area = document.createElement("textarea");
-        area.value = text;
-        document.body.appendChild(area);
-        area.select();
-        document.execCommand("copy");
-        area.remove();
+      function normalizeCatalog(input) {
+        const source = String(input && input.version || "1.0").startsWith("1") ? migrateV1(input || {}) : clone(input || {});
+        return {
+          ...source,
+          version: "2.0",
+          updated_at: safeString(source.updated_at || new Date().toISOString()),
+          currency: safeString(source.currency || "USD"),
+          executors: Array.isArray(source.executors) ? source.executors.map(normalizeExecutor) : [],
+          models: Array.isArray(source.models) ? source.models.map(normalizeModel) : [],
+          routing_policy: normalizePolicy(source.routing_policy),
+          outcome_schema: Object.assign({}, clone(defaultCatalogV2.outcome_schema), source.outcome_schema || {})
+        };
       }
-    }
 
-    function switchTab(active) {
-      const tabs = ["catalog", "outcomes", "markdown"];
-      tabs.forEach((name) => {
-        document.getElementById(`${name}Tab`).setAttribute("aria-selected", String(name === active));
-        document.getElementById(`${name}Panel`).classList.toggle("hide", name !== active);
+      function isNumericPath(path) {
+        return /(\.max|minimum_total|max_read_only_tasks|max_write_tasks|transient_start_retries|max_repair_cycles|reviewers|minimum_different_provider_reviewers|minimum_similar_samples|virtual_prior_samples|half_life_days)$/.test(path);
+      }
+
+      function isUnsafeCommand(value) {
+        return /[;&|><\x60$]|\$\(|\r|\0/.test(safeString(value));
+      }
+
+      function render() {
+        renderExecutors();
+        renderModels();
+        renderPolicy();
+        renderModelOptions();
+        renderSummary();
+        updateMarkdown();
+        updateOutcomeStats();
+        saveDraft();
+      }
+
+      function renderExecutors() {
+        ui.executorRows.innerHTML = catalog.executors.map((executor, index) => {
+          return '<tr data-index="' + index + '">' +
+            '<td><input class="field" data-path="executor_key" value="' + escapeAttr(executor.executor_key) + '" placeholder="codex"></td>' +
+            '<td><select data-path="adapter">' + ["codex", "claude-code", "qoder", "generic"].map((value) => option(value, executor.adapter)).join("") + '</select></td>' +
+            '<td><input class="field" data-path="command" value="' + escapeAttr(executor.command || "") + '" placeholder="executable only"></td>' +
+            '<td><textarea class="wide-text" data-path="args">' + escapeHtml(executor.args.join("\n")) + '</textarea></td>' +
+            '<td><input class="field" data-path="minimum_version" value="' + escapeAttr(executor.minimum_version || "") + '" placeholder="optional"></td>' +
+            '<td><select data-path="output_format">' + ["text", "json", "jsonl"].map((value) => option(value, executor.output_format)).join("") + '</select></td>' +
+            '<td><select data-path="availability">' + ["enabled", "probe", "manual", "disabled"].map((value) => option(value, executor.availability)).join("") + '</select></td>' +
+            '<td><textarea class="wide-text" data-path="notes">' + escapeHtml(executor.notes) + '</textarea></td>' +
+            '<td class="actions"><button class="btn icon danger" type="button" data-delete-executor="' + index + '" title="Delete executor">×</button></td>' +
+            '</tr>';
+        }).join("");
+      }
+
+      function executorOptions(current) {
+        return catalog.executors.map((executor) => option(executor.executor_key, current)).join("");
+      }
+
+      function priceCell(field, value) {
+        return '<td><input class="price-field field" data-path="pricing.' + field + '" type="number" min="0" step="0.000001" value="' + escapeAttr(value === null ? "" : value) + '" placeholder="TODO"></td>';
+      }
+
+      function scoreCell(field, value) {
+        return '<td><input class="score-field field" data-path="scores.' + field + '" type="number" min="1" max="5" step="1" value="' + escapeAttr(value) + '"></td>';
+      }
+
+      function renderModels() {
+        ui.modelRows.innerHTML = catalog.models.map((model, index) => {
+          const constraints = [model.avoid_for].concat(model.risk_policy.disallow || []).filter(Boolean).join("\n");
+          return '<tr data-index="' + index + '">' +
+            '<td><input class="field" data-path="model_key" value="' + escapeAttr(model.model_key) + '"></td>' +
+            '<td><select data-path="executor_key">' + executorOptions(model.executor_key) + '</select></td>' +
+            '<td><input class="field" data-path="provider" value="' + escapeAttr(model.provider) + '"></td>' +
+            '<td><input class="field" data-path="model" value="' + escapeAttr(model.model || "") + '"></td>' +
+            '<td><input class="field" data-path="profile" value="' + escapeAttr(model.profile || "") + '"></td>' +
+            '<td><input class="field" data-path="minimum_executor_version" value="' + escapeAttr(model.minimum_executor_version || "") + '"></td>' +
+            priceCell("input_cache_miss_per_1m", model.pricing.input_cache_miss_per_1m) +
+            priceCell("input_cache_hit_per_1m", model.pricing.input_cache_hit_per_1m) +
+            priceCell("output_per_1m", model.pricing.output_per_1m) +
+            '<td><select data-path="speed_tier">' + ["fast", "balanced", "slower"].map((value) => option(value, model.speed_tier)).join("") + '</select></td>' +
+            '<td><select data-path="context_tier">' + ["small", "medium", "large", "very-large"].map((value) => option(value, model.context_tier)).join("") + '</select></td>' +
+            scoreCell("planning", model.scores.planning) + scoreCell("coding", model.scores.coding) + scoreCell("reasoning", model.scores.reasoning) + scoreCell("testing", model.scores.testing) + scoreCell("review", model.scores.review) +
+            '<td><textarea class="wide-text" data-path="strengths">' + escapeHtml(model.strengths) + '</textarea></td>' +
+            '<td><textarea class="wide-text" data-path="constraints">' + escapeHtml(constraints) + '</textarea></td>' +
+            '<td><select data-path="availability">' + ["enabled", "probe", "manual", "disabled"].map((value) => option(value, model.availability)).join("") + '</select></td>' +
+            '<td class="actions"><button class="btn icon danger" type="button" data-delete-model="' + index + '" title="Delete model">×</button></td>' +
+            '</tr>';
+        }).join("");
+      }
+
+      const policyBindings = {};
+
+      function renderPolicy() {
+        document.querySelectorAll("[data-policy-path]").forEach((input) => {
+          const actualPath = policyBindings[input.dataset.policyPath] || input.dataset.policyPath;
+          const value = getPath(catalog.routing_policy, actualPath);
+          if (input.dataset.policyPath === "history.global_enabled") input.value = String(Boolean(value));
+          else input.value = value === undefined || value === null ? "" : value;
+        });
+      }
+
+      function renderModelOptions() {
+        const previous = ui.pricingModel.value;
+        ui.pricingModel.innerHTML = catalog.models.map((model) => option(model.model_key, previous, model.model_key + " (" + model.provider + ")")).join("") || '<option value="">No models</option>';
+        if (catalog.models.some((model) => model.model_key === previous)) ui.pricingModel.value = previous;
+      }
+
+      function validateCatalog() {
+        const errors = [];
+        const warnings = [];
+        const executorKeys = new Map();
+        catalog.executors.forEach((executor, index) => {
+          const row = index + 1;
+          if (!executor.executor_key) errors.push("Executor " + row + ": executor_key is required.");
+          executorKeys.set(executor.executor_key, (executorKeys.get(executor.executor_key) || 0) + 1);
+          if (!["codex", "claude-code", "qoder", "generic"].includes(executor.adapter)) errors.push("Executor " + row + ": unsupported adapter.");
+          if (!["enabled", "probe", "manual", "disabled"].includes(executor.availability)) errors.push("Executor " + row + ": invalid availability.");
+          if (executor.command && isUnsafeCommand(executor.command)) errors.push("Executor " + row + ": executable contains shell metacharacters.");
+          if (executor.adapter === "generic" && executor.command && !/^(?:\/|[A-Za-z]:[\\/])/.test(executor.command)) errors.push("Executor " + row + ": generic executable must be an absolute path.");
+          if (executor.adapter === "generic" && executor.args.some(isUnsafeCommand)) errors.push("Executor " + row + ": generic argv contains shell metacharacters.");
+          if (!executor.command && executor.availability === "probe") warnings.push("Executor " + row + ": probe route has no executable.");
+        });
+        executorKeys.forEach((count, key) => { if (key && count > 1) errors.push("Duplicate executor_key: " + key + "."); });
+
+        const modelKeys = new Map();
+        catalog.models.forEach((model, index) => {
+          const row = index + 1;
+          if (!model.model_key) errors.push("Model " + row + ": model_key is required.");
+          modelKeys.set(model.model_key, (modelKeys.get(model.model_key) || 0) + 1);
+          if (!executorKeys.has(model.executor_key)) errors.push("Model " + row + ": executor reference does not exist.");
+          if (!model.provider) errors.push("Model " + row + ": provider is required.");
+          if (!model.model && !model.profile) errors.push("Model " + row + ": model or profile is required.");
+          Object.entries(model.scores).forEach(([name, value]) => {
+            if (!Number.isInteger(value) || value < 1 || value > 5) errors.push("Model " + row + ": " + name + " score must be 1-5.");
+          });
+          if (!["enabled", "probe", "manual", "disabled"].includes(model.availability)) errors.push("Model " + row + ": invalid availability.");
+          if (Object.values(model.pricing).some((value) => value === null)) warnings.push("Model " + row + ": prices include TODO values.");
+        });
+        modelKeys.forEach((count, key) => { if (key && count > 1) errors.push("Duplicate model_key: " + key + "."); });
+
+        const thresholds = catalog.routing_policy.difficulty.thresholds;
+        if (!(thresholds.Tiny.max === 5 && thresholds.Standard.min === 6 && thresholds.Standard.max === 10 && thresholds.Hard.min === 11 && thresholds.Hard.max === 16 && thresholds.Critical.min === 17 && thresholds.Critical.max === 24)) errors.push("Difficulty ranges must remain Tiny 0-5, Standard 6-10, Hard 11-16, Critical 17-24.");
+        const quality = catalog.routing_policy.quality_gate.minimum_total;
+        if (quality < 0 || quality > 100) errors.push("Quality threshold must be between 0 and 100.");
+        ["max_read_only_tasks", "max_write_tasks"].forEach((field) => {
+          if (!Number.isInteger(catalog.routing_policy.concurrency[field]) || catalog.routing_policy.concurrency[field] < 1) errors.push("Concurrency " + field + " must be a positive integer.");
+        });
+        if (catalog.routing_policy.history.minimum_similar_samples < 1 || catalog.routing_policy.history.half_life_days < 1) errors.push("History sample and half-life values must be positive.");
+        ["Tiny", "Standard", "Hard", "Critical"].forEach((taskClass) => {
+          const reviewerPolicy = catalog.routing_policy.reviewer_independence[taskClass];
+          if (!reviewerPolicy || !Number.isInteger(reviewerPolicy.reviewers) || reviewerPolicy.reviewers < 1) errors.push(taskClass + " reviewer count must be a positive integer.");
+        });
+        return { errors, warnings };
+      }
+
+      function statusHtml(message, type) {
+        return '<div class="status ' + type + '">' + escapeHtml(message) + "</div>";
+      }
+
+      function computeCost(model, miss, hit, output) {
+        const values = [model && model.pricing.input_cache_miss_per_1m, model && model.pricing.input_cache_hit_per_1m, model && model.pricing.output_per_1m, miss, hit, output];
+        if (values.some((value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)))) return null;
+        return Number(miss) / 1000000 * Number(model.pricing.input_cache_miss_per_1m)
+          + Number(hit) / 1000000 * Number(model.pricing.input_cache_hit_per_1m)
+          + Number(output) / 1000000 * Number(model.pricing.output_per_1m);
+      }
+
+      function averageRoleScore(model) {
+        return Object.values(model.scores).reduce((sum, value) => sum + value, 0) / Object.keys(model.scores).length;
+      }
+
+      function cheapestEligible() {
+        const runnableExecutors = new Set(catalog.executors.filter((item) => item.availability === "probe").map((item) => item.executor_key));
+        const eligible = catalog.models.filter((model) => model.availability === "probe" && runnableExecutors.has(model.executor_key) && model.scores.coding >= 3 && model.scores.reasoning >= 3);
+        const priced = eligible.map((model) => ({ model, cost: computeCost(model, 100000, 400000, 40000) })).filter((item) => item.cost !== null).sort((a, b) => a.cost - b.cost);
+        if (priced.length) return priced[0].model.model_key + " ($" + priced[0].cost.toFixed(4) + ", pending doctor)";
+        const fallback = eligible.sort((a, b) => averageRoleScore(a) - averageRoleScore(b))[0];
+        return fallback ? fallback.model_key + " (price TODO, pending doctor)" : "";
+      }
+
+      function renderSummary() {
+        const validation = validateCatalog();
+        const executorProbe = catalog.executors.filter((item) => item.availability === "probe").length;
+        const modelProbe = catalog.models.filter((item) => item.availability === "probe").length;
+        ui.modelCount.textContent = catalog.executors.length + " / " + catalog.models.length;
+        ui.availabilitySummary.textContent = executorProbe + " probe executors, " + modelProbe + " probe models; doctor confirmation required";
+        ui.validationLabel.textContent = validation.errors.length ? "Needs edits" : "Looks good";
+        ui.validationLabel.style.color = validation.errors.length ? "var(--danger)" : "var(--accent-dark)";
+        ui.statusList.innerHTML = validation.errors.map((message) => statusHtml(message, "bad"))
+          .concat(validation.warnings.map((message) => statusHtml(message, "warn")))
+          .concat(validation.errors.length ? [] : [statusHtml("Catalog v2 structure and references are valid.", "good")]).join("");
+        ui.cheapestModel.textContent = cheapestEligible() || "unknown";
+      }
+
+      function updateModelField(model, path, value) {
+        if (path.startsWith("pricing.")) setPath(model, path, nullableNumber(value));
+        else if (path.startsWith("scores.")) setPath(model, path, score(value, 3));
+        else if (path === "profile" || path === "model" || path === "minimum_executor_version") setPath(model, path, nullableString(value));
+        else if (path === "constraints") {
+          const lines = safeString(value).split("\n").map((item) => item.trim()).filter(Boolean);
+          model.avoid_for = lines.shift() || "";
+          model.risk_policy.disallow = lines;
+        } else setPath(model, path, value);
+      }
+
+      function updateExecutorField(executor, path, value) {
+        if (path === "args") executor.args = safeString(value).split("\n").map((item) => item.trim()).filter(Boolean);
+        else if (path === "command" || path === "minimum_version") executor[path] = nullableString(value);
+        else executor[path] = value;
+      }
+
+      function markdownCell(value) {
+        return safeString(value).replaceAll("|", "\\|").replaceAll("\n", " ").trim();
+      }
+
+      function markdownTable(headers, rows) {
+        const separator = headers.map(() => "---");
+        return "| " + headers.join(" | ") + " |\n| " + separator.join(" | ") + " |\n" + rows.map((row) => "| " + row.map(markdownCell).join(" | ") + " |").join("\n");
+      }
+
+      function buildMarkdown(data) {
+        const executors = markdownTable(
+          ["Executor", "Adapter", "Command", "Min version", "Output", "Availability", "Roles", "Notes"],
+          data.executors.map((item) => [item.executor_key, item.adapter, item.command || "", item.minimum_version || "", item.output_format, item.availability, item.roles.join(", "), item.notes])
+        );
+        const policy = data.routing_policy;
+        const models = markdownTable(
+          ["Model", "Executor", "Provider", "Model/Profile", "Min executor", "Input miss", "Input hit", "Output", "Speed", "Context", "Plan", "Code", "Reason", "Test", "Review", "Availability", "Strengths", "Avoid/Risk"],
+          data.models.map((item) => [
+            item.model_key, item.executor_key, item.provider, item.model || item.profile || "", item.minimum_executor_version || "",
+            item.pricing.input_cache_miss_per_1m === null ? "TODO" : item.pricing.input_cache_miss_per_1m,
+            item.pricing.input_cache_hit_per_1m === null ? "TODO" : item.pricing.input_cache_hit_per_1m,
+            item.pricing.output_per_1m === null ? "TODO" : item.pricing.output_per_1m,
+            item.speed_tier, item.context_tier, item.scores.planning, item.scores.coding, item.scores.reasoning, item.scores.testing, item.scores.review,
+            item.availability, item.strengths, [item.avoid_for].concat(item.risk_policy.disallow || []).filter(Boolean).join("; ")
+          ])
+        );
+        return [
+          "# Model and Executor Catalog",
+          "",
+          "Structured source: model-catalog.json v2. Availability probe means doctor must confirm executable, authentication, version, and model access before routing.",
+          "",
+          "## Executors",
+          "",
+          executors,
+          "",
+          "## Routing Policy",
+          "",
+          "- Difficulty thresholds: Tiny 0-" + policy.difficulty.thresholds.Tiny.max + ", Standard " + policy.difficulty.thresholds.Standard.min + "-" + policy.difficulty.thresholds.Standard.max + ", Hard " + policy.difficulty.thresholds.Hard.min + "-" + policy.difficulty.thresholds.Hard.max + ", Critical " + policy.difficulty.thresholds.Critical.min + "-" + policy.difficulty.thresholds.Critical.max + " or forced by risk.",
+          "- Quality gate: " + policy.quality_gate.minimum_total + "/100, required checks pass, no High or Critical finding.",
+          "- Concurrency: " + policy.concurrency.max_read_only_tasks + " read-only and " + policy.concurrency.max_write_tasks + " disjoint writers; overlapping writes serialize.",
+          "- Repairs/retries: " + policy.execution.max_repair_cycles + " repair cycles, " + policy.execution.transient_start_retries + " transient start retry.",
+          "- Reviewers: " + policy.reviewer_independence.Standard.reviewers + " Standard, " + policy.reviewer_independence.Hard.reviewers + " Hard, " + policy.reviewer_independence.Critical.reviewers + " Critical; Hard/Critical require at least one reviewer from a provider different from the implementer.",
+          "- History: minimum " + policy.history.minimum_similar_samples + " similar samples, " + policy.history.virtual_prior_samples + " virtual prior samples, half-life " + policy.history.half_life_days + " days, anonymous global " + (policy.history.global_enabled ? "enabled" : "disabled") + ".",
+          "",
+          "## Models",
+          "",
+          models,
+          ""
+        ].join("\n");
+      }
+
+      function currentJson() {
+        catalog.updated_at = new Date().toISOString();
+        return JSON.stringify(normalizeCatalog(catalog), null, 2) + "\n";
+      }
+
+      function updateMarkdown() {
+        ui.markdownOutput.value = buildMarkdown(catalog);
+      }
+
+      function updateOutcomeStats() {
+        const model = catalog.models.find((item) => item.model_key === ui.pricingModel.value);
+        const miss = nullableNumber(byId("missTokens").value);
+        const hit = nullableNumber(byId("hitTokens").value);
+        const output = nullableNumber(byId("outputTokens").value);
+        const denominator = Number(miss || 0) + Number(hit || 0);
+        const rate = denominator > 0 && hit !== null ? hit / denominator : null;
+        const cost = computeCost(model, miss, hit, output);
+        ui.cacheRate.textContent = rate === null ? "unknown" : (rate * 100).toFixed(1) + "%";
+        ui.estimatedCost.textContent = cost === null ? "unknown" : "$" + cost.toFixed(6);
+        ui.pricingStatus.textContent = model ? model.model_key : "unknown";
+      }
+
+      function hasForbiddenOutcomeText(value) {
+        return /(sk-[A-Za-z0-9_-]{8,}|bearer\s+[A-Za-z0-9._-]+|authorization\s*:|api[_ -]?key|repo(?:sitory)?[_ -]?path|source[_ -]?code|raw[_ -]?prompt|BEGIN (?:RSA |OPENSSH )?PRIVATE KEY)/i.test(safeString(value));
+      }
+
+      function hasForbiddenOutcomeKey(value) {
+        const forbidden = /^(repository(?:_name|_path)?|repo(?:_name|_path)?|prompt|raw_prompt|task_summary|source_code|diff|patch|artifact_path|username|hostname|branch|commit|session_id|url|headers?|environment|env|credential|secret|api_key|access_token|refresh_token|authorization)$/i;
+        if (Array.isArray(value)) return value.some(hasForbiddenOutcomeKey);
+        if (!value || typeof value !== "object") return false;
+        return Object.entries(value).some(([key, item]) => forbidden.test(key) || hasForbiddenOutcomeKey(item));
+      }
+
+      function buildOutcomeRecord() {
+        updateOutcomeStats();
+        const model = catalog.models.find((item) => item.model_key === ui.pricingModel.value);
+        const lesson = byId("lesson").value.trim();
+        const featureValues = [byId("featureLanguage").value, byId("featureTaskType").value, byId("featureRisk").value, byId("featureTestType").value, lesson];
+        if (featureValues.some(hasForbiddenOutcomeText)) {
+          alert("Outcome fields appear to contain a forbidden prompt, path, source, credential, or authentication value.");
+          return;
+        }
+        const miss = nullableNumber(byId("missTokens").value);
+        const hit = nullableNumber(byId("hitTokens").value);
+        const output = nullableNumber(byId("outputTokens").value);
+        const quality = nullableNumber(byId("qualityScore").value);
+        const human = nullableNumber(byId("humanScore").value);
+        const completedDate = byId("outcomeDate").value || new Date().toISOString().slice(0, 10);
+        const repairCycles = Math.max(
+          positiveInteger(byId("repairCycles").value, 0),
+          byId("reworked").value === "true" ? 1 : 0
+        );
+        const record = {
+          schema_version: "1.0",
+          completed_at: completedDate + "T00:00:00.000Z",
+          features: {
+            languages: toStringArray(byId("featureLanguage").value || "unknown"),
+            task_type: byId("featureTaskType").value.trim() || "unknown",
+            risk_tags: toStringArray(byId("featureRisk").value || "unknown"),
+            test_types: toStringArray(byId("featureTestType").value || "unknown"),
+            context_tier: byId("featureContext").value,
+            role: byId("outcomeRole").value
+          },
+          route: {
+            executor_key: model ? model.executor_key : "unknown",
+            model_key: model ? model.model_key : "unknown",
+            provider: model ? model.provider : "unknown"
+          },
+          task_class: byId("taskClass").value,
+          quality_score: quality,
+          required_tests_passed: byId("objectiveChecks").value === "true",
+          repair_cycles: repairCycles,
+          final_status: byId("finalStatus").value,
+          usage: {
+            cache_miss_input_tokens: miss,
+            cache_hit_input_tokens: hit,
+            output_tokens: output,
+            credits: null,
+            estimated_cost: ui.estimatedCost.textContent === "unknown" ? null : Number(ui.estimatedCost.textContent.slice(1)),
+            currency: catalog.currency || null,
+            duration_ms: nullableNumber(byId("latencyMs").value)
+          },
+          escalated: byId("escalated").value === "true",
+          human_effectiveness_score: human
+        };
+        latestOutcomeJson = JSON.stringify(record);
+        latestOutcomeMarkdown = "| " + [
+          completedDate, record.task_class, record.features.languages.join(",") + "/" + record.features.task_type, record.features.role,
+          record.route.executor_key, record.route.model_key, record.quality_score === null ? "unknown" : record.quality_score,
+          record.required_tests_passed ? "pass" : "fail", record.usage.estimated_cost === null ? "unknown" : "$" + record.usage.estimated_cost,
+          record.repair_cycles ? "yes (" + record.repair_cycles + ")" : "no", record.escalated ? "yes" : "no", record.human_effectiveness_score === null ? "unknown" : record.human_effectiveness_score, lesson
+        ].map(markdownCell).join(" | ") + " |";
+        outcomeRecords.push(record);
+        ui.outcomeRow.value = outcomeRecords.map((item) => JSON.stringify(item)).join("\n") + "\n";
+        ui.outcomeMarkdown.value = latestOutcomeMarkdown;
+      }
+
+      function importOutcomeText(text) {
+        const records = [];
+        safeString(text).split(/\r?\n/).filter((line) => line.trim()).forEach((line, index) => {
+          const parsed = JSON.parse(line);
+          const serialized = JSON.stringify(parsed);
+          if (hasForbiddenOutcomeKey(parsed) || hasForbiddenOutcomeText(serialized)) throw new Error("Line " + (index + 1) + " contains a forbidden global-history field or value.");
+          const features = parsed.features || {};
+          const route = parsed.route || {};
+          const usage = parsed.usage || {};
+          records.push({
+            schema_version: "1.0",
+            completed_at: parsed.completed_at || parsed.timestamp || parsed.date || "unknown",
+            features: {
+              languages: toStringArray(features.languages || features.language || parsed.languages || parsed.language),
+              task_type: safeString(features.task_type || parsed.task_type || "unknown"),
+              risk_tags: toStringArray(features.risk_tags || features.risk || parsed.risk_tags || parsed.risk),
+              test_types: toStringArray(features.test_types || features.test_type || parsed.test_types || parsed.test_type),
+              context_tier: safeString(features.context_tier || parsed.context_tier || "unknown"),
+              role: safeString(features.role || parsed.role || "unknown")
+            },
+            route: {
+              executor_key: safeString(route.executor_key || parsed.executor_key || parsed.executor || "unknown"),
+              model_key: safeString(route.model_key || parsed.model_key || parsed.model || "unknown"),
+              provider: safeString(route.provider || parsed.provider || "unknown")
+            },
+            task_class: safeString(parsed.task_class || "unknown"),
+            quality_score: nullableNumber(parsed.quality_score),
+            required_tests_passed: booleanValue(parsed.required_tests_passed ?? parsed.objective_checks_passed),
+            repair_cycles: positiveInteger(parsed.repair_cycles ?? parsed.rework_count ?? (parsed.reworked ? 1 : 0), 0),
+            final_status: safeString(parsed.final_status || parsed.status || "unknown"),
+            usage: {
+              cache_miss_input_tokens: nullableNumber(usage.cache_miss_input_tokens),
+              cache_hit_input_tokens: nullableNumber(usage.cache_hit_input_tokens),
+              output_tokens: nullableNumber(usage.output_tokens),
+              credits: nullableNumber(usage.credits),
+              estimated_cost: nullableNumber(usage.estimated_cost ?? parsed.estimated_cost ?? parsed.cost),
+              currency: safeString(usage.currency || parsed.currency || "unknown"),
+              duration_ms: nullableNumber(usage.duration_ms ?? parsed.latency_ms)
+            },
+            escalated: booleanValue(parsed.escalated),
+            human_effectiveness_score: nullableNumber(parsed.human_effectiveness_score ?? parsed.human_score)
+          });
+        });
+        outcomeRecords = records;
+        ui.outcomeRow.value = records.map((item) => JSON.stringify(item)).join("\n") + (records.length ? "\n" : "");
+      }
+
+      function resetOutcomeForm() {
+        byId("outcomeDate").valueAsDate = new Date();
+        byId("taskClass").value = "Standard";
+        byId("outcomeRole").value = "implementer";
+        ["featureLanguage", "featureTaskType", "featureRisk", "featureTestType", "qualityScore", "latencyMs", "missTokens", "hitTokens", "outputTokens", "lesson"].forEach((id) => { byId(id).value = ""; });
+        byId("featureContext").value = "medium";
+        byId("objectiveChecks").value = "true";
+        byId("repairCycles").value = "0";
+        byId("finalStatus").value = "completed";
+        byId("humanScore").value = "";
+        byId("reworked").value = "false";
+        byId("escalated").value = "false";
+        ui.outcomeMarkdown.value = "";
+        latestOutcomeJson = "";
+        latestOutcomeMarkdown = "";
+        updateOutcomeStats();
+      }
+
+      function addExecutor() {
+        catalog.executors.push(executorTemplate("new-executor", "generic", null, null, "text", "manual"));
+        render();
+      }
+
+      function addModel() {
+        const executorKey = catalog.executors[0] ? catalog.executors[0].executor_key : "";
+        catalog.models.push(modelTemplate("new-model", executorKey, "provider", "model-id", "manual"));
+        render();
+      }
+
+      function resetPolicy() {
+        catalog.routing_policy = clone(defaultPolicy);
+        render();
+      }
+
+      function switchTab(active) {
+        ["executors", "catalog", "policy", "outcomes", "markdown"].forEach((name) => {
+          byId(name + "Tab").setAttribute("aria-selected", String(name === active));
+          byId(name + "Panel").classList.toggle("hide", name !== active);
+        });
+      }
+
+      function download(name, content, type) {
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      async function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+        else {
+          const area = document.createElement("textarea");
+          area.value = text;
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+        }
+      }
+
+      async function loadJsonText(text) {
+        catalog = normalizeCatalog(JSON.parse(text));
+        render();
+      }
+
+      async function openJson() {
+        if ("showOpenFilePicker" in window) {
+          const result = await window.showOpenFilePicker({ types: [{ description: "JSON", accept: { "application/json": [".json"] } }], multiple: false });
+          jsonFileHandle = result[0];
+          const file = await jsonFileHandle.getFile();
+          await loadJsonText(await file.text());
+        } else ui.fileInput.click();
+      }
+
+      async function saveJson() {
+        const content = currentJson();
+        if ("showSaveFilePicker" in window) {
+          const handle = jsonFileHandle || await window.showSaveFilePicker({ suggestedName: "model-catalog.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+          const writable = await handle.createWritable();
+          await writable.write(content);
+          await writable.close();
+          jsonFileHandle = handle;
+        } else download("model-catalog.json", content, "application/json");
+      }
+
+      function saveDraft() {
+        try { localStorage.setItem("save-money-model-router-catalog-v2", currentJson()); } catch { }
+      }
+
+      function restoreDraft() {
+        try {
+          const draft = localStorage.getItem("save-money-model-router-catalog-v2") || localStorage.getItem("save-money-model-router-catalog");
+          if (draft) catalog = normalizeCatalog(JSON.parse(draft));
+        } catch {
+          catalog = clone(defaultCatalogV2);
+        }
+      }
+
+      function bindTable(table, collection, updater) {
+        ["input", "change"].forEach((eventName) => table.addEventListener(eventName, (event) => {
+          const row = event.target.closest("tr");
+          if (!row || !event.target.dataset.path) return;
+          updater(collection[Number(row.dataset.index)], event.target.dataset.path, event.target.value);
+          renderSummary();
+          renderModelOptions();
+          updateMarkdown();
+          updateOutcomeStats();
+          saveDraft();
+        }));
+      }
+
+      ["executors", "catalog", "policy", "outcomes", "markdown"].forEach((name) => byId(name + "Tab").addEventListener("click", () => switchTab(name)));
+      byId("addExecutorBtn").addEventListener("click", addExecutor);
+      byId("addModelBtn").addEventListener("click", addModel);
+      byId("resetPolicyBtn").addEventListener("click", resetPolicy);
+      byId("resetOutcomeBtn").addEventListener("click", resetOutcomeForm);
+      byId("buildOutcomeBtn").addEventListener("click", buildOutcomeRecord);
+      byId("copyOutcomeBtn").addEventListener("click", () => copyText(latestOutcomeJson));
+      byId("copyOutcomeMarkdownBtn").addEventListener("click", () => copyText(latestOutcomeMarkdown));
+      byId("importOutcomesBtn").addEventListener("click", () => ui.outcomeFileInput.click());
+      byId("downloadOutcomesBtn").addEventListener("click", () => download("model-routing-outcomes.jsonl", ui.outcomeRow.value, "application/x-ndjson"));
+      byId("openJsonBtn").addEventListener("click", () => openJson().catch((error) => alert(error.message)));
+      byId("saveJsonBtn").addEventListener("click", () => saveJson().catch((error) => alert(error.message)));
+      byId("downloadJsonBtn").addEventListener("click", () => download("model-catalog.json", currentJson(), "application/json"));
+      byId("generateMarkdownBtn").addEventListener("click", () => { updateMarkdown(); switchTab("markdown"); });
+      byId("copyMarkdownBtn").addEventListener("click", () => copyText(ui.markdownOutput.value));
+      byId("downloadMarkdownBtn").addEventListener("click", () => download("model-catalog.md", ui.markdownOutput.value, "text/markdown"));
+
+      ui.fileInput.addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (file) await loadJsonText(await file.text());
+        event.target.value = "";
       });
-    }
+      ui.outcomeFileInput.addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        try { if (file) importOutcomeText(await file.text()); } catch (error) { alert(error.message); }
+        event.target.value = "";
+      });
 
-    function saveDraft() {
-      try {
-        localStorage.setItem("save-money-model-router-catalog", currentJson());
-      } catch {
-        // Local storage is optional.
-      }
-    }
+      bindTable(ui.executorRows, catalog.executors, updateExecutorField);
+      bindTable(ui.modelRows, catalog.models, updateModelField);
+      ui.executorRows.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-delete-executor]");
+        if (!button) return;
+        catalog.executors.splice(Number(button.dataset.deleteExecutor), 1);
+        render();
+      });
+      ui.modelRows.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-delete-model]");
+        if (!button) return;
+        catalog.models.splice(Number(button.dataset.deleteModel), 1);
+        render();
+      });
 
-    function restoreDraft() {
-      try {
-        const draft = localStorage.getItem("save-money-model-router-catalog");
-        if (draft) catalog = normalizeCatalog(JSON.parse(draft));
-      } catch {
-        catalog = clone(defaultCatalog);
-      }
-    }
+      document.querySelectorAll("[data-policy-path]").forEach((input) => {
+        ["input", "change"].forEach((eventName) => input.addEventListener(eventName, () => {
+          const publicPath = input.dataset.policyPath;
+          const actualPath = policyBindings[publicPath] || publicPath;
+          let value = input.value;
+          if (publicPath === "history.global_enabled") value = value === "true";
+          else if (input.type === "number" || isNumericPath(actualPath)) value = positiveInteger(value, 0);
+          setPath(catalog.routing_policy, actualPath, value);
+          renderSummary();
+          updateMarkdown();
+          saveDraft();
+        }));
+      });
 
-    document.getElementById("catalogTab").addEventListener("click", () => switchTab("catalog"));
-    document.getElementById("outcomesTab").addEventListener("click", () => switchTab("outcomes"));
-    document.getElementById("markdownTab").addEventListener("click", () => switchTab("markdown"));
-    document.getElementById("addModelBtn").addEventListener("click", addModel);
-    document.getElementById("openJsonBtn").addEventListener("click", () => openJson().catch((error) => alert(error.message)));
-    document.getElementById("saveJsonBtn").addEventListener("click", () => saveJson().catch((error) => alert(error.message)));
-    document.getElementById("downloadJsonBtn").addEventListener("click", () => download("model-catalog.json", currentJson(), "application/json"));
-    document.getElementById("generateMarkdownBtn").addEventListener("click", () => {
-      updateMarkdown();
-      switchTab("markdown");
-    });
-    document.getElementById("copyMarkdownBtn").addEventListener("click", () => copyText(els.markdownOutput.value));
-    document.getElementById("downloadMarkdownBtn").addEventListener("click", () => download("model-catalog.md", els.markdownOutput.value, "text/markdown"));
-    document.getElementById("buildOutcomeBtn").addEventListener("click", buildOutcomeRow);
-    document.getElementById("copyOutcomeBtn").addEventListener("click", () => copyText(els.outcomeRow.value || latestOutcomeRow));
-    document.getElementById("resetOutcomeBtn").addEventListener("click", resetOutcomeForm);
+      ["pricingModel", "missTokens", "hitTokens", "outputTokens"].forEach((id) => {
+        byId(id).addEventListener("input", updateOutcomeStats);
+        byId(id).addEventListener("change", updateOutcomeStats);
+      });
 
-    els.fileInput.addEventListener("change", async (event) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      await loadJsonText(await file.text());
-      event.target.value = "";
-    });
-
-    els.modelRows.addEventListener("input", (event) => {
-      const target = event.target;
-      const row = target.closest("tr");
-      if (!row || !target.dataset.path) return;
-      setPath(catalog.models[Number(row.dataset.index)], target.dataset.path, target.value);
-      renderSummary();
-      renderPricingOptions();
-      updateMarkdown();
-      updateOutcomeStats();
-      saveDraft();
-    });
-
-    els.modelRows.addEventListener("change", (event) => {
-      const target = event.target;
-      const row = target.closest("tr");
-      if (!row || !target.dataset.path) return;
-      setPath(catalog.models[Number(row.dataset.index)], target.dataset.path, target.value);
-      renderSummary();
-      renderPricingOptions();
-      updateMarkdown();
-      updateOutcomeStats();
-      saveDraft();
-    });
-
-    els.modelRows.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-delete]");
-      if (!button) return;
-      catalog.models.splice(Number(button.dataset.delete), 1);
+      restoreDraft();
+      resetOutcomeForm();
       render();
-    });
-
-    ["pricingModel", "missTokens", "hitTokens", "outputTokens"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", updateOutcomeStats);
-      document.getElementById(id).addEventListener("change", updateOutcomeStats);
-    });
-
-    restoreDraft();
-    resetOutcomeForm();
-    render();
+      switchTab("executors");
+    })();
   </script>
 </body>
 </html>

@@ -2,55 +2,117 @@
 
 [中文说明](README.zh-CN.md)
 
-A Claude Code plugin that adds cost-aware model routing to coding plans.
+A Codex-first skill/plugin that plans and orchestrates coding work across verified CLI agents. Codex remains the planning controller; Codex, Claude Code, Qoder, or an explicitly configured Generic CLI can implement, test, or independently review bounded tasks.
 
-It bundles:
+The workflow is:
 
-- A planning skill: `/save-money-model-router:route-models`
-- A read-only advisor agent: `model-routing-advisor`
-- A visual static editor for model prices, cache economics, capability scores, and outcome rows
-- A JSON model catalog for cache-aware price, speed, context, and capability notes
-- A project-local outcome log template for model usage, cache hit rate, cost, and human effectiveness scores
+```text
+assess → plan → approve once → prepare → execute → verify → cross-model review
+       → repair (up to 2) → isolated integration → score → learn
+```
 
-The plugin is designed for Plan Mode and implementation planning. It helps Claude Code decide when a cheap/fast model is enough, when a balanced model is safer, and when a high-capability model should be reserved for architecture, security-sensitive work, or final review.
+It preserves the Claude Code command `/save-money-model-router:route-models` while also packaging the skill for Codex through `.codex-plugin/plugin.json` and `skills/route-models/agents/openai.yaml`.
 
-## What It Does
+## What v0.2.0 does
 
-When invoked during a coding task, the skill reads `skills/route-models/references/model-catalog.json`, scores the task, and adds a `Model Routing` section to the plan. The Markdown catalog is a readable mirror and fallback.
+- Scores eight task dimensions from 0–3 and classifies work as Tiny, Standard, Hard, or Critical.
+- Probes installation, authentication, CLI version, model access, context, role capability, and risk limits before routing.
+- Uses the cheapest eligible route only after quality and safety thresholds are satisfied.
+- Requires detailed task/test documents before delegation and structured result/delivery documents afterward.
+- Runs writers in isolated Git worktrees, verifies exact commands, performs identity-blind independent review, and integrates only verified commits into a dedicated branch.
+- Completes only at 80/100 or higher, with all required tests passing and no High/Critical finding.
+- Stores full project evidence locally and can add a redacted anonymous aggregate to user-global history for future routing.
 
-The routing section includes:
+Codex is the only planner. Downstream agents are implementers, testers, or reviewers; they cannot silently change the approved plan.
 
-- `Task class`
-- `Selected model(s)`
-- `Why this is sufficient`
-- `Agent/delegation plan`
-- `Cost/latency posture`
-- `Escalation triggers`
+## Runtime requirements and executor availability
 
-It supports both single-model and multi-model plans. For example, broad repo exploration can use a cheaper model first, implementation can use a balanced model, and risky review can escalate to a stronger model.
+- Node.js `18.18+` for `scripts/router.mjs` (zero third-party runtime dependencies).
+- Git with worktree support for write tasks.
+- At least one installed/authenticated CLI route for execution; planning itself remains in Codex.
 
-At the end of each task, the skill asks for or records:
+| Executor | Catalog behavior | Important limitation |
+| --- | --- | --- |
+| Codex | Runtime-probed | GPT-5.6 Sol/Terra/Luna rows require Codex CLI `0.144.0+` and account access. |
+| Claude Code | Runtime-probed | `haiku`, `sonnet`, and `opus` aliases depend on the active account/configuration. |
+| Qoder | Optional, runtime-probed | The plugin does not install Qoder. Tiers are probed; volatile model IDs require runtime confirmation. |
+| Generic | Manual only | Requires an absolute executable, argument array, output parser, and capability validation; no implicit shell. |
 
-- Actual model(s) used
-- Cache-miss input tokens and cache-hit input tokens
-- Cache hit rate
-- Output tokens
-- Estimated cost
-- Escalation or rework
-- Human effectiveness score from 1 to 5
-- A short lesson for future routing
+The GLM-5.2 Claude Code profile and `qwen3.7-plus` Qoder row are manual examples. They are not claimed installed or usable. The plugin never creates provider profiles or manages API keys.
 
-## Why This Exists
+Run `doctor` to learn what is actually available:
 
-Coding agents often default to stronger models even when the task is small. This plugin makes model choice explicit and reviewable before work begins, so you can trade cost, latency, and quality intentionally.
+```bash
+node save-money-model-router/skills/route-models/scripts/router.mjs doctor
+```
 
-The catalog is manual on purpose. Prices and provider availability change, so the plugin avoids live scraping and refuses to invent exact costs when prices are missing.
+Normal probes never call a paid model. To confirm a specific dynamic model route, both the environment gate and explicit model list are required:
 
-The outcome log closes the loop. If a cheaper model consistently scores well on similar tasks, future plans can keep using it. If it causes rework or low human scores, future plans can escalate sooner.
+```bash
+SAVE_MONEY_ROUTER_ENABLE_PAID_SMOKE=1 \
+  node save-money-model-router/skills/route-models/scripts/router.mjs doctor \
+  --paid-smoke <model-key> --json > doctor-report.json
+```
 
-## Install and Test Locally
+`assess` accepts the same opt-in `--paid-smoke` option or `--doctor-report doctor-report.json`. It embeds catalog-bound executor/model evidence in the plan; `prepare` and `resume` re-probe executors and reject catalog, provider, version, profile, or access drift.
 
-From this repository:
+## Lifecycle and approval
+
+During Plan Mode the skill performs read-only repository exploration, `doctor`, `assess`, and catalog validation. It emits a decision-complete plan and a `Model Routing` section, then stops at one explicit approval gate. No `.agent-routing/` files, worktrees, branches, or implementation changes are created before approval.
+
+Approval is bound to a normalized SHA-256 of the exact plan. A material scope, interface, safety, permission, or test change invalidates the hash and returns to planning.
+
+After approval, every delegated task receives:
+
+- `task-brief.md`: objective, confirmed decisions, context, scope/non-scope, paths, interfaces, dependencies, acceptance, permissions, and escalation rules.
+- `test-plan.md`: exact commands, scenarios, failure cases, expected evidence, and non-falsification rules.
+- `task.json`: the matching machine-readable contract and required output schema.
+
+Every implementer/tester returns `result.json` and `delivery-report.md`; reviewers return Markdown and JSON scorecards. See the direct protocol references in [`SKILL.md`](save-money-model-router/skills/route-models/SKILL.md).
+
+## CLI
+
+Use command help for the authoritative arguments:
+
+```bash
+node save-money-model-router/skills/route-models/scripts/router.mjs <command> --help
+```
+
+Public commands:
+
+```text
+doctor
+assess
+prepare --approved-plan-hash <sha256>
+run
+status
+cancel
+resume
+score
+history summarize
+history import-md
+catalog validate
+catalog sync-md
+```
+
+`doctor`, `assess`, `status`, `history summarize`, and `catalog validate` are read-only. Mutating preparation/execution/history/catalog commands create or update runtime/source artifacts and require an approved run where applicable.
+
+`run` executes the DAG and automatically continues through objective verification, independent scoring, up to two repair cycles, isolated integration, and integration checks. `score` remains available to re-evaluate a preserved run explicitly.
+
+## Install and test locally
+
+### Codex skill development
+
+Expose the skill directory in your Codex skills directory (copy or symlink it), then restart Codex:
+
+```bash
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+ln -s "$(pwd)/save-money-model-router/skills/route-models" "${CODEX_HOME:-$HOME/.codex}/skills/route-models"
+```
+
+Invoke it as `$route-models`. The package-level `.codex-plugin/plugin.json` uses the current minimal `skills` manifest entry and can be distributed through a Codex marketplace. Current Codex CLI releases install packaged plugins from configured marketplace snapshots rather than an arbitrary plugin directory.
+
+### Claude Code compatibility
 
 ```bash
 claude --plugin-dir ./save-money-model-router
@@ -62,69 +124,59 @@ Then invoke:
 /save-money-model-router:route-models
 ```
 
-Validate the plugin:
+Validate locally:
 
 ```bash
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" \
+  save-money-model-router/skills/route-models
 claude plugin validate ./save-money-model-router --strict
+node save-money-model-router/skills/route-models/scripts/router.mjs catalog validate
+node --test save-money-model-router/skills/route-models/scripts/tests/*.test.mjs
 ```
 
-## Visual Editor
+The first and last commands require those development helpers/tests to be present. Paid-model smoke calls are never run by default.
 
-Open this file in a browser:
+## Security model
+
+- All adapter processes receive an executable and argument array with `shell: false`; prompt text is never re-parsed as a shell command.
+- Write tasks use separate worktrees and branches. Overlapping write paths serialize.
+- Uncommitted user changes are not copied, stashed, reset, or cleaned. A dependency on them blocks the run.
+- Integration targets only `codex/orchestrator/<run-id>/integration`; the tool never merges to the user's branch, pushes, opens a PR, or deploys.
+- The catalog/editor contains no key fields. Provider configuration remains user-owned.
+- Logs and global history redact credentials, auth headers, secret-like environment values, repository identity, prompts, code, diffs, and session/commit IDs.
+- Objective test evidence overrides reviewer/model claims. Cost optimization cannot waive tests, review, or safety policy.
+
+## Runtime artifacts and history
+
+Project evidence is stored under:
 
 ```text
-save-money-model-router/assets/model-catalog-editor.html
+.agent-routing/runs/<run-id>/
 ```
 
-The editor supports:
+It includes `approved-plan.json`, `approved-runtime-plan.json`, immutable plan hashes, `plan.json`, `state.json`, task/test handoffs, identity-blind `evidence-package.md`, events, patches/commits, verification evidence, delivery reports, task and aggregate review scorecards, `integration-result.json`, integration metadata, and the project outcome. This repository ignores only the root runtime `.agent-routing/` directory; nested source fixtures remain trackable.
 
-- Adding, editing, and deleting model rows
-- Filling cache-miss input price, cache-hit input price, and output price
-- Editing speed, context, capability scores, strengths, avoid-for notes, and availability
-- Importing and exporting `model-catalog.json`
-- Saving directly when the browser supports the File System Access API, otherwise downloading JSON
-- Generating the Markdown mirror for `model-catalog.md`
-- Building task outcome rows for `.claude/model-routing-outcomes.md`
-
-## Model Catalog
-
-Structured source of truth:
+Optional user-global learning is stored at:
 
 ```text
-save-money-model-router/skills/route-models/references/model-catalog.json
+~/.codex/model-routing/outcomes.jsonl
 ```
 
-Readable mirror:
+It contains anonymous features, role/route, quality, objective test outcome, repairs, cost/usage, latency, and escalation only. It can be disabled in catalog policy. Routing uses history only after three similar real samples, with five virtual priors and a 90-day half-life; history never lowers safety thresholds.
 
-```text
-save-money-model-router/skills/route-models/references/model-catalog.md
-```
+`.claude/model-routing-outcomes.md` remains a legacy import/readable export. JSONL is authoritative, and the human `1–5` score is optional.
 
-Starter rows include `haiku`, `sonnet`, and `opus`, with prices left as `null` in JSON and `TODO` in Markdown. Fill exact cache-miss input, cache-hit input, and output prices when you want exact cost language.
+## Catalog editor
 
-Rows marked `manual` are planning-only unless your Claude Code setup can actually use the model, such as through a configured router.
+Open [`save-money-model-router/assets/model-catalog-editor.html`](save-money-model-router/assets/model-catalog-editor.html) in a browser. It edits/imports/exports v2 executors, models/profiles, routing thresholds, and history data; validates and mirrors the JSON catalog; and does not provide secret/API-key inputs.
 
-## Outcome Log
+Structured truth: [`model-catalog.json`](save-money-model-router/skills/route-models/references/model-catalog.json). Readable mirror: [`model-catalog.md`](save-money-model-router/skills/route-models/references/model-catalog.md).
 
-For continuous improvement, keep a project-local log at:
+## Design references
 
-```text
-.claude/model-routing-outcomes.md
-```
+The implementation follows current primary documentation for [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [structured `codex exec`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec), [GPT-5.6 Codex minimum versions](https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt), [OpenAI model IDs/pricing](https://developers.openai.com/api/docs/models), [Qoder non-interactive CLI](https://docs.qoder.com/en/cli/using-cli), [Qoder model selection](https://docs.qoder.com/en/cli/model), and [Z.AI’s user-managed Claude Code configuration](https://docs.z.ai/devpack/tool/claude).
 
-Use the template in:
-
-```text
-save-money-model-router/skills/route-models/references/usage-log-template.md
-```
-
-The skill uses recent similar outcomes as tie breakers when planning future tasks.
-
-## Claude Code Router
-
-This plugin does not require Claude Code Router. It only produces routing decisions inside the plan.
-
-If you later configure Claude Code Router, you can add provider-routed models to the catalog and mark them usable for your setup.
+Adapter/worktree/verifier design was also informed by the open-source [OpenAI Codex Claude plugin](https://github.com/openai/codex-plugin-cc), [Agent Orchestrator](https://github.com/AgentWrapper/agent-orchestrator), and [Agent-as-a-Router / ACRouter](https://github.com/LanceZPF/agent-as-a-router). These are references, not runtime dependencies.
 
 ## License
 

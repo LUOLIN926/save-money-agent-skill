@@ -1,10 +1,315 @@
 {
-  "version": "1.0",
+  "version": "2.0",
+  "updated_at": "2026-07-16",
+  "currency": "USD",
+  "sources": [
+    "https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt",
+    "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+    "https://developers.openai.com/api/docs/models/gpt-5.6-terra",
+    "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
+    "https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec",
+    "https://docs.qoder.com/en/cli/using-cli",
+    "https://docs.qoder.com/en/cli/model",
+    "https://docs.z.ai/devpack/tool/claude"
+  ],
+  "executors": [
+    {
+      "executor_key": "codex",
+      "adapter": "codex",
+      "command": "codex",
+      "minimum_version": null,
+      "availability": "probe",
+      "roles": [
+        "planner",
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "capabilities": {
+        "structured_output": true,
+        "streaming_json": true,
+        "resume": true,
+        "cancel": true,
+        "worktree": true,
+        "model_selection": true,
+        "reasoning_effort": true,
+        "sandbox": true
+      },
+      "probe": {
+        "version_args": [
+          "--version"
+        ],
+        "auth_strategy": "read-only-runtime-check",
+        "model_discovery": "runtime-if-supported"
+      },
+      "defaults": {
+        "reasoning_effort": "medium",
+        "sandbox": "workspace-write"
+      },
+      "notes": "Planning controller and an optional implementation, testing, or review executor. Model access is account- and version-dependent."
+    },
+    {
+      "executor_key": "claude-code",
+      "adapter": "claude-code",
+      "command": "claude",
+      "minimum_version": null,
+      "availability": "probe",
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "capabilities": {
+        "structured_output": true,
+        "streaming_json": true,
+        "resume": true,
+        "cancel": true,
+        "worktree": true,
+        "model_selection": true,
+        "reasoning_effort": true,
+        "sandbox": true
+      },
+      "probe": {
+        "version_args": [
+          "--version"
+        ],
+        "auth_strategy": "read-only-runtime-check",
+        "model_discovery": "aliases-and-user-profile-check"
+      },
+      "defaults": {
+        "effort": "medium",
+        "permission_mode": "default"
+      },
+      "notes": "Claude Code compatibility executor. This plugin never writes user provider settings or credentials."
+    },
+    {
+      "executor_key": "qoder",
+      "adapter": "qoder",
+      "command": "qodercli",
+      "minimum_version": null,
+      "availability": "probe",
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "capabilities": {
+        "structured_output": true,
+        "streaming_json": true,
+        "resume": true,
+        "cancel": true,
+        "worktree": true,
+        "model_selection": true,
+        "reasoning_effort": true,
+        "sandbox": true
+      },
+      "probe": {
+        "version_args": [
+          "--version"
+        ],
+        "auth_strategy": "read-only-runtime-check",
+        "model_discovery": "account-runtime-model-list-if-supported"
+      },
+      "defaults": {
+        "model": "auto",
+        "permission_mode": "default"
+      },
+      "notes": "Optional Qoder CLI executor. Missing installation is reported as disabled; the plugin does not install it."
+    },
+    {
+      "executor_key": "generic",
+      "adapter": "generic",
+      "command": null,
+      "minimum_version": null,
+      "availability": "manual",
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "capabilities": {
+        "structured_output": false,
+        "streaming_json": false,
+        "resume": false,
+        "cancel": true,
+        "worktree": true,
+        "model_selection": false,
+        "reasoning_effort": false,
+        "sandbox": false
+      },
+      "probe": {
+        "version_args": [
+          "--version"
+        ],
+        "auth_strategy": "user-defined-read-only-check",
+        "model_discovery": "none"
+      },
+      "defaults": {
+        "args": [],
+        "output_format": "jsonl"
+      },
+      "notes": "Explicit executable-and-argument-array adapter. It never invokes an implicit shell and is disabled until manually configured and validated."
+    }
+  ],
   "models": [
     {
-      "model_key": "haiku",
+      "model_key": "codex-gpt-5.6-luna",
+      "display_name": "GPT-5.6 Luna (Codex)",
+      "provider": "openai",
+      "executor_key": "codex",
+      "model": "gpt-5.6-luna",
+      "profile": null,
+      "roles": [
+        "planner",
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": "0.144.0",
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "minimum_version",
+        "authenticated",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": 1,
+        "input_cache_hit_per_1m": 0.1,
+        "output_per_1m": 6
+      },
+      "pricing_basis": "OpenAI API public list price; ChatGPT/Codex subscription consumption may differ.",
+      "speed_tier": "fast",
+      "context_tier": "large",
+      "context_window_tokens": 1050000,
+      "scores": {
+        "planning": 3,
+        "coding": 3,
+        "reasoning": 3,
+        "testing": 3,
+        "review": 3
+      },
+      "risk_policy": {
+        "max_task_class": "Standard",
+        "disallow": [
+          "high-impact security or data decisions without stronger review"
+        ]
+      },
+      "strengths": "Fast, cost-efficient Codex work for bounded everyday tasks.",
+      "avoid_for": "Hard/Critical planning, subtle architecture, or sole high-stakes review.",
+      "notes": "Availability is runtime-probed. Public API list pricing is recorded for comparison; subscription/credit consumption may differ and must come from observed executor usage."
+    },
+    {
+      "model_key": "codex-gpt-5.6-terra",
+      "display_name": "GPT-5.6 Terra (Codex)",
+      "provider": "openai",
+      "executor_key": "codex",
+      "model": "gpt-5.6-terra",
+      "profile": null,
+      "roles": [
+        "planner",
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": "0.144.0",
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "minimum_version",
+        "authenticated",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": 2.5,
+        "input_cache_hit_per_1m": 0.25,
+        "output_per_1m": 15
+      },
+      "pricing_basis": "OpenAI API public list price; ChatGPT/Codex subscription consumption may differ.",
+      "speed_tier": "balanced",
+      "context_tier": "large",
+      "context_window_tokens": 1050000,
+      "scores": {
+        "planning": 4,
+        "coding": 4,
+        "reasoning": 4,
+        "testing": 4,
+        "review": 4
+      },
+      "risk_policy": {
+        "max_task_class": "Hard",
+        "disallow": [
+          "sole reviewer for Critical security or irreversible data work"
+        ]
+      },
+      "strengths": "Balanced capability, speed, and cost for broad implementation and Hard tasks.",
+      "avoid_for": "Unassisted Critical planning or the only safety review for irreversible changes.",
+      "notes": "Availability is runtime-probed. Public API list pricing is recorded for comparison; subscription/credit consumption may differ and must come from observed executor usage."
+    },
+    {
+      "model_key": "codex-gpt-5.6-sol",
+      "display_name": "GPT-5.6 Sol (Codex)",
+      "provider": "openai",
+      "executor_key": "codex",
+      "model": "gpt-5.6-sol",
+      "profile": null,
+      "roles": [
+        "planner",
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": "0.144.0",
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "minimum_version",
+        "authenticated",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": 5,
+        "input_cache_hit_per_1m": 0.5,
+        "output_per_1m": 30
+      },
+      "pricing_basis": "OpenAI API public list price; ChatGPT/Codex subscription consumption may differ.",
+      "speed_tier": "slower",
+      "context_tier": "very-large",
+      "context_window_tokens": 1050000,
+      "scores": {
+        "planning": 5,
+        "coding": 5,
+        "reasoning": 5,
+        "testing": 5,
+        "review": 5
+      },
+      "risk_policy": {
+        "max_task_class": "Critical",
+        "disallow": []
+      },
+      "strengths": "Complex planning, long-horizon implementation, architecture, difficult debugging, and high-stakes review.",
+      "avoid_for": "Routine work where a lower-cost eligible Codex model clears every gate.",
+      "notes": "Preferred Critical planner only when doctor confirms CLI version, account access, and requested effort. Public API list pricing is recorded for comparison; subscription/credit consumption may differ."
+    },
+    {
+      "model_key": "claude-haiku-alias",
+      "display_name": "Claude Code Haiku alias",
       "provider": "anthropic",
-      "claude_code_model": "haiku",
+      "executor_key": "claude-code",
+      "model": "haiku",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
       "pricing": {
         "input_cache_miss_per_1m": null,
         "input_cache_hit_per_1m": null,
@@ -12,19 +317,45 @@
       },
       "speed_tier": "fast",
       "context_tier": "medium",
+      "context_window_tokens": null,
       "scores": {
+        "planning": 2,
         "coding": 2,
         "reasoning": 2,
+        "testing": 2,
         "review": 2
       },
-      "strengths": "Cheap exploration, simple edits, grep summaries, low-risk mechanical checks",
-      "avoid_for": "Architecture decisions, security-sensitive changes, subtle debugging, public API design",
-      "availability": "enabled"
+      "risk_policy": {
+        "max_task_class": "Tiny",
+        "disallow": [
+          "security-sensitive implementation",
+          "public API design",
+          "architecture decisions"
+        ]
+      },
+      "strengths": "Cheap exploration, mechanical edits, and bounded low-risk checks.",
+      "avoid_for": "Subtle debugging, broad features, architecture, or security-sensitive work.",
+      "notes": "Alias target and access vary by Claude Code account and configuration; doctor must probe."
     },
     {
-      "model_key": "sonnet",
+      "model_key": "claude-sonnet-alias",
+      "display_name": "Claude Code Sonnet alias",
       "provider": "anthropic",
-      "claude_code_model": "sonnet",
+      "executor_key": "claude-code",
+      "model": "sonnet",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
       "pricing": {
         "input_cache_miss_per_1m": null,
         "input_cache_hit_per_1m": null,
@@ -32,39 +363,218 @@
       },
       "speed_tier": "balanced",
       "context_tier": "large",
+      "context_window_tokens": null,
       "scores": {
+        "planning": 4,
         "coding": 4,
         "reasoning": 4,
+        "testing": 4,
         "review": 4
       },
-      "strengths": "Default implementation, normal feature planning, debugging, tests, refactors, code review",
-      "avoid_for": "Very high-stakes security review or deep architecture disputes without escalation",
-      "availability": "enabled"
+      "risk_policy": {
+        "max_task_class": "Hard",
+        "disallow": [
+          "sole Critical security review"
+        ]
+      },
+      "strengths": "General implementation, debugging, tests, refactors, and independent review.",
+      "avoid_for": "Sole reviewer or implementer for the highest-risk irreversible changes.",
+      "notes": "Alias target and access vary by Claude Code account and configuration; doctor must probe."
     },
     {
-      "model_key": "opus",
+      "model_key": "claude-opus-alias",
+      "display_name": "Claude Code Opus alias",
       "provider": "anthropic",
-      "claude_code_model": "opus",
+      "executor_key": "claude-code",
+      "model": "opus",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
       "pricing": {
         "input_cache_miss_per_1m": null,
         "input_cache_hit_per_1m": null,
         "output_per_1m": null
       },
       "speed_tier": "slower",
-      "context_tier": "large",
+      "context_tier": "very-large",
+      "context_window_tokens": null,
       "scores": {
+        "planning": 5,
         "coding": 5,
         "reasoning": 5,
+        "testing": 5,
         "review": 5
       },
-      "strengths": "Architecture, complex debugging, risky migrations, security-sensitive review, final quality pass",
-      "avoid_for": "Routine edits, bulk exploration, or tasks where cheaper models clearly suffice",
-      "availability": "enabled"
+      "risk_policy": {
+        "max_task_class": "Critical",
+        "disallow": []
+      },
+      "strengths": "Complex implementation, difficult debugging, migrations, and high-capability independent review.",
+      "avoid_for": "Routine work where a lower-cost eligible route clears every gate.",
+      "notes": "Alias target and access vary by Claude Code account and configuration; doctor must probe."
     },
     {
-      "model_key": "example-external-coder",
-      "provider": "external-provider",
-      "claude_code_model": "provider,model-name",
+      "model_key": "claude-glm-5.2-profile",
+      "display_name": "GLM-5.2 via user-managed Claude Code profile",
+      "provider": "z-ai",
+      "executor_key": "claude-code",
+      "model": "GLM-5.2",
+      "profile": "user-managed-glm-5.2",
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "manual",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "user_profile_confirmed",
+        "model_mapping_verified"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "slower",
+      "context_tier": "very-large",
+      "context_window_tokens": 1000000,
+      "scores": {
+        "planning": 4,
+        "coding": 5,
+        "reasoning": 5,
+        "testing": 4,
+        "review": 4
+      },
+      "risk_policy": {
+        "max_task_class": "Critical",
+        "disallow": [
+          "use before profile and actual model mapping are verified"
+        ]
+      },
+      "strengths": "Long-horizon implementation and large-context analysis through a user-configured Z.AI route.",
+      "avoid_for": "Any task when the profile, endpoint, or actual model mapping is unverified.",
+      "notes": "Illustrative manual profile. The plugin never writes or reads its API key or global Claude configuration."
+    },
+    {
+      "model_key": "qoder-lite-tier",
+      "display_name": "Qoder Lite tier",
+      "provider": "qoder",
+      "executor_key": "qoder",
+      "model": "lite",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "fast",
+      "context_tier": "medium",
+      "context_window_tokens": null,
+      "scores": {
+        "planning": 2,
+        "coding": 2,
+        "reasoning": 2,
+        "testing": 2,
+        "review": 2
+      },
+      "risk_policy": {
+        "max_task_class": "Tiny",
+        "disallow": [
+          "security-sensitive or broad work"
+        ]
+      },
+      "strengths": "Quick validation and simple bounded logic; Qoder documents this tier as free.",
+      "avoid_for": "Broad implementation, architecture, or high-confidence review.",
+      "notes": "Tier membership can change; runtime access is authoritative."
+    },
+    {
+      "model_key": "qoder-efficient-tier",
+      "display_name": "Qoder Efficient tier",
+      "provider": "qoder",
+      "executor_key": "qoder",
+      "model": "efficient",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "fast",
+      "context_tier": "medium",
+      "context_window_tokens": null,
+      "scores": {
+        "planning": 3,
+        "coding": 3,
+        "reasoning": 3,
+        "testing": 3,
+        "review": 3
+      },
+      "risk_policy": {
+        "max_task_class": "Standard",
+        "disallow": [
+          "sole high-risk review"
+        ]
+      },
+      "strengths": "Cost-conscious daily coding, basic generation, and unit tests.",
+      "avoid_for": "Hard architecture, subtle debugging, or Critical review.",
+      "notes": "Qoder documents this as a low-credit tier; actual credit use is runtime evidence."
+    },
+    {
+      "model_key": "qoder-auto-tier",
+      "display_name": "Qoder Auto tier",
+      "provider": "qoder",
+      "executor_key": "qoder",
+      "model": "auto",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
       "pricing": {
         "input_cache_miss_per_1m": null,
         "input_cache_hit_per_1m": null,
@@ -72,18 +582,402 @@
       },
       "speed_tier": "balanced",
       "context_tier": "large",
+      "context_window_tokens": null,
       "scores": {
+        "planning": 4,
         "coding": 4,
-        "reasoning": 3,
-        "review": 3
+        "reasoning": 4,
+        "testing": 4,
+        "review": 4
       },
-      "strengths": "Placeholder for a router-backed coding model",
-      "avoid_for": "Direct Claude Code use without router setup",
-      "availability": "manual"
+      "risk_policy": {
+        "max_task_class": "Hard",
+        "disallow": [
+          "sole Critical review when underlying model identity is unknown"
+        ]
+      },
+      "strengths": "Account-managed balance for multi-step daily and complex coding work.",
+      "avoid_for": "Provider-independent review when runtime cannot identify the underlying provider.",
+      "notes": "Underlying model mix is controlled by Qoder and can change. Treat provider independence conservatively."
+    },
+    {
+      "model_key": "qoder-performance-tier",
+      "display_name": "Qoder Performance tier",
+      "provider": "qoder",
+      "executor_key": "qoder",
+      "model": "performance",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "balanced",
+      "context_tier": "large",
+      "context_window_tokens": null,
+      "scores": {
+        "planning": 4,
+        "coding": 4,
+        "reasoning": 4,
+        "testing": 4,
+        "review": 4
+      },
+      "risk_policy": {
+        "max_task_class": "Hard",
+        "disallow": [
+          "sole Critical review when underlying model identity is unknown"
+        ]
+      },
+      "strengths": "Challenging engineering, large codebases, architecture, and refactoring.",
+      "avoid_for": "Different-provider proof when the selected underlying model is unavailable.",
+      "notes": "Qoder documents this as a high-credit tier; actual credit use is runtime evidence."
+    },
+    {
+      "model_key": "qoder-ultimate-tier",
+      "display_name": "Qoder Ultimate tier",
+      "provider": "qoder",
+      "executor_key": "qoder",
+      "model": "ultimate",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "probe",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "slower",
+      "context_tier": "very-large",
+      "context_window_tokens": null,
+      "scores": {
+        "planning": 5,
+        "coding": 5,
+        "reasoning": 5,
+        "testing": 5,
+        "review": 5
+      },
+      "risk_policy": {
+        "max_task_class": "Critical",
+        "disallow": [
+          "different-provider proof when underlying model identity is unknown"
+        ]
+      },
+      "strengths": "Maximum Qoder tier for complex systems and difficult analysis.",
+      "avoid_for": "Routine work or any review that requires known provider identity when it is not exposed.",
+      "notes": "Qoder documents this as its highest-credit tier; runtime evidence controls access and provider independence."
+    },
+    {
+      "model_key": "qoder-qwen3.7-plus-manual",
+      "display_name": "Qwen3.7 Plus via Qoder (manual example)",
+      "provider": "alibaba-qwen",
+      "executor_key": "qoder",
+      "model": "qwen3.7-plus",
+      "profile": null,
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "manual",
+      "availability_requirements": [
+        "executor_installed",
+        "authenticated",
+        "exact_runtime_model_id_confirmed",
+        "model_access"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "balanced",
+      "context_tier": "large",
+      "context_window_tokens": null,
+      "scores": {
+        "planning": 4,
+        "coding": 4,
+        "reasoning": 4,
+        "testing": 4,
+        "review": 4
+      },
+      "risk_policy": {
+        "max_task_class": "Hard",
+        "disallow": [
+          "any task before the current account reports the exact model ID"
+        ]
+      },
+      "strengths": "Illustrative provider-specific coding route when explicitly available to the account.",
+      "avoid_for": "Selection based only on this static catalog row.",
+      "notes": "Not asserted as currently available. Keep manual until Qoder runtime discovery returns this exact enabled ID."
+    },
+    {
+      "model_key": "generic-manual-agent",
+      "display_name": "Generic configured CLI agent",
+      "provider": "user-defined",
+      "executor_key": "generic",
+      "model": null,
+      "profile": "user-defined",
+      "roles": [
+        "implementer",
+        "tester",
+        "reviewer"
+      ],
+      "minimum_executor_version": null,
+      "availability": "manual",
+      "availability_requirements": [
+        "absolute_executable_configured",
+        "argument_array_validated",
+        "structured_output_validated",
+        "cancellation_validated"
+      ],
+      "pricing": {
+        "input_cache_miss_per_1m": null,
+        "input_cache_hit_per_1m": null,
+        "output_per_1m": null
+      },
+      "speed_tier": "balanced",
+      "context_tier": "medium",
+      "context_window_tokens": null,
+      "scores": {
+        "planning": 1,
+        "coding": 1,
+        "reasoning": 1,
+        "testing": 1,
+        "review": 1
+      },
+      "risk_policy": {
+        "max_task_class": "Tiny",
+        "disallow": [
+          "selection before manual capability validation",
+          "planning controller"
+        ]
+      },
+      "strengths": "Extension point for a locally validated non-shell CLI adapter.",
+      "avoid_for": "Any unvalidated executable, model, output parser, or permission model.",
+      "notes": "Replace placeholder capability scores only with observed, reviewed evidence. Never store credentials in the catalog."
     }
   ],
+  "routing_policy": {
+    "difficulty": {
+      "dimensions": [
+        "ambiguity",
+        "repository_breadth",
+        "implementation_risk",
+        "test_debug_burden",
+        "security_data_risk",
+        "context_size",
+        "task_dependencies",
+        "external_environment"
+      ],
+      "score_min": 0,
+      "score_max": 3,
+      "thresholds": {
+        "Tiny": {
+          "min": 0,
+          "max": 5
+        },
+        "Standard": {
+          "min": 6,
+          "max": 10
+        },
+        "Hard": {
+          "min": 11,
+          "max": 16
+        },
+        "Critical": {
+          "min": 17,
+          "max": 24
+        }
+      },
+      "force_critical_if": [
+        "irreversible_change_score_3",
+        "security_score_3",
+        "authentication_score_3",
+        "payment_score_3",
+        "secrets_or_sensitive_data_score_3",
+        "destructive_data_handling_score_3"
+      ]
+    },
+    "quality_thresholds": {
+      "Tiny": {
+        "planner": {
+          "planning": 2,
+          "reasoning": 2
+        },
+        "implementer": {
+          "coding": 2,
+          "reasoning": 2
+        },
+        "tester": {
+          "testing": 2
+        },
+        "reviewer": {
+          "review": 2
+        }
+      },
+      "Standard": {
+        "planner": {
+          "planning": 3,
+          "reasoning": 3
+        },
+        "implementer": {
+          "coding": 3,
+          "reasoning": 3
+        },
+        "tester": {
+          "testing": 3
+        },
+        "reviewer": {
+          "review": 3,
+          "reasoning": 3
+        }
+      },
+      "Hard": {
+        "planner": {
+          "planning": 4,
+          "reasoning": 4
+        },
+        "implementer": {
+          "coding": 4,
+          "reasoning": 4
+        },
+        "tester": {
+          "testing": 4
+        },
+        "reviewer": {
+          "review": 4,
+          "reasoning": 4
+        }
+      },
+      "Critical": {
+        "planner": {
+          "planning": 5,
+          "reasoning": 5
+        },
+        "implementer": {
+          "coding": 5,
+          "reasoning": 5
+        },
+        "tester": {
+          "testing": 5
+        },
+        "reviewer": {
+          "review": 5,
+          "reasoning": 4
+        }
+      }
+    },
+    "planner": {
+      "controller": "codex",
+      "by_class": {
+        "Tiny": "lowest-cost eligible Codex",
+        "Standard": "lowest-cost eligible Codex",
+        "Hard": "high-capability Codex with high or xhigh reasoning",
+        "Critical": "GPT-5.6 Sol xhigh/max when available, otherwise strongest eligible Codex equivalent"
+      },
+      "downstream_planning_allowed": false
+    },
+    "selection": {
+      "strategy": "cheapest_eligible",
+      "quality_before_cost": true,
+      "history_is_bounded_tiebreaker": true,
+      "unknown_price_behavior": "use lowest capability tier that clears thresholds, then catalog order",
+      "latency_tiebreaker": "prefer faster only after quality and cost tie"
+    },
+    "concurrency": {
+      "max_read_only_tasks": 3,
+      "max_write_tasks": 2,
+      "overlapping_write_paths": "serialize"
+    },
+    "execution": {
+      "transient_start_retries": 1,
+      "max_repair_cycles": 2,
+      "preserve_evidence_on_stop": true,
+      "integration_branch_pattern": "codex/orchestrator/<run-id>/integration",
+      "merge_to_user_branch": false,
+      "push_or_open_pr": false
+    },
+    "reviewer_independence": {
+      "Tiny": {
+        "reviewers": 1,
+        "independent_from_implementer": true,
+        "same_provider_different_model_fallback": true,
+        "fallback_must_be_disclosed": true
+      },
+      "Standard": {
+        "reviewers": 1,
+        "independent_from_implementer": true,
+        "same_provider_different_model_fallback": true,
+        "fallback_must_be_disclosed": true
+      },
+      "Hard": {
+        "reviewers": 2,
+        "independent_from_implementer": true,
+        "minimum_different_provider_reviewers": 1,
+        "same_provider_fallback": false
+      },
+      "Critical": {
+        "reviewers": 2,
+        "independent_from_implementer": true,
+        "minimum_different_provider_reviewers": 1,
+        "same_provider_fallback": false
+      }
+    },
+    "quality_gate": {
+      "minimum_total": 80,
+      "weights": {
+        "correctness": 40,
+        "tests": 20,
+        "safety": 15,
+        "maintainability": 15,
+        "contract": 10
+      },
+      "all_required_tests_must_pass": true,
+      "maximum_open_finding_severity": "Medium",
+      "objective_evidence_overrides_model_score": true
+    },
+    "history": {
+      "project_path": ".agent-routing/runs/<run-id>/outcome.jsonl",
+      "global_path": "~/.codex/model-routing/outcomes.jsonl",
+      "global_enabled": true,
+      "global_anonymous_only": true,
+      "minimum_similar_samples": 3,
+      "virtual_prior_samples": 5,
+      "virtual_prior_success": 0.8,
+      "half_life_days": 90,
+      "similarity_threshold": 0.6,
+      "never_lower_safety_threshold": true
+    }
+  },
   "outcome_schema": {
+    "project_jsonl_path": ".agent-routing/runs/<run-id>/outcome.jsonl",
+    "global_jsonl_path": "~/.codex/model-routing/outcomes.jsonl",
     "recommended_path": ".claude/model-routing-outcomes.md",
+    "legacy_markdown_role": "import and readable export only; JSONL is authoritative",
+    "human_score_optional": true,
     "effect_score_scale": {
       "1": "poor; wrong direction or heavy rework",
       "2": "weak; useful fragments but significant correction needed",
@@ -105,6 +999,36 @@
       "escalated_or_reworked",
       "effect_score",
       "lesson"
+    ],
+    "anonymous_global_fields": [
+      "completed_at",
+      "features.languages",
+      "features.task_type",
+      "features.risk_tags",
+      "features.test_types",
+      "features.context_tier",
+      "features.role",
+      "route.executor_key",
+      "route.model_key",
+      "route.provider",
+      "task_class",
+      "quality_score",
+      "required_tests_passed",
+      "repair_cycles",
+      "final_status",
+      "usage",
+      "escalated",
+      "human_effectiveness_score"
+    ],
+    "forbidden_global_fields": [
+      "repository_name_or_path",
+      "prompt_or_task_summary",
+      "source_code_or_diff",
+      "artifact_path",
+      "username_or_hostname",
+      "branch_commit_or_session_id",
+      "url_header_or_environment_value",
+      "credential_or_secret"
     ]
   }
 }

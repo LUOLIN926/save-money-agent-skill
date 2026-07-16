@@ -1,0 +1,17 @@
+{
+  "name": "save-money-model-router",
+  "version": "0.2.0",
+  "description": "Plan and orchestrate cost-aware coding work across verified CLI agents with isolated execution and independent review.",
+  "author": {
+    "name": "Local"
+  },
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "multi-agent",
+    "model-routing",
+    "planning",
+    "verification"
+  ],
+  "skills": "./skills/"
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Route Models"
+  short_description: "Plan and orchestrate cost-aware agent work"
+  default_prompt: "Use $route-models to plan, route, execute, verify, and independently review this coding task."

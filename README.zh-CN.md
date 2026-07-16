@@ -2,135 +2,181 @@
 
 [English](README.md)
 
-一个为 Claude Code 编码计划增加“省钱模型路由”的插件。
+一个由 Codex 主导的编码任务规划与多模型 Agent 编排 skill/plugin。Codex 始终负责需求、计划、拆解、路由与集成决策；Codex、Claude Code、Qoder 或显式配置的 Generic CLI 只执行边界明确的实现、测试或独立审查任务。
 
-它包含：
-
-- 规划 skill：`/save-money-model-router:route-models`
-- 只读路由顾问 agent：`model-routing-advisor`
-- 一个静态可视化编辑器，用来填写模型价格、缓存计费、能力评分和任务结果行
-- 一份 JSON 模型目录，用来记录缓存命中/未命中的输入价格、输出价格、速度、上下文能力和编码/推理/审查能力评分
-- 一份项目内任务结果日志模板，用来持续记录模型使用、缓存命中率、成本和人工效果评分
-
-这个插件主要用于 Plan Mode 和实现前规划。它会帮助 Claude Code 判断：当前任务是否可以交给便宜、快速的模型，是否需要均衡模型，或者是否应该把高能力模型留给架构、安全敏感变更、复杂调试和最终审查。
-
-## 它能做什么
-
-当你在编码任务中调用这个 skill 时，它会优先读取：
+工作流：
 
 ```text
-save-money-model-router/skills/route-models/references/model-catalog.json
+评估 → 计划 → 一次批准 → 准备 → 执行 → 验证 → 跨模型审查
+     → 修复（最多 2 轮）→ 隔离集成 → 评分 → 经验回灌
 ```
 
-然后根据任务情况打分，并在计划中加入 `Model Routing` 段落。Markdown 模型表是可读镜像和 fallback。
+v0.2.0 保留 Claude Code 命令 `/save-money-model-router:route-models`，并通过 `.codex-plugin/plugin.json` 与 `skills/route-models/agents/openai.yaml` 提供 Codex 包装。
 
-该段落包含：
+## v0.2.0 能力
 
-- `Task class`
-- `Selected model(s)`
-- `Why this is sufficient`
-- `Agent/delegation plan`
-- `Cost/latency posture`
-- `Escalation triggers`
+- 对八个维度分别按 0–3 分评估，将任务分为 Tiny、Standard、Hard、Critical。
+- 路由前探测安装、认证、CLI 版本、模型访问、上下文、角色能力与风险限制。
+- 先满足质量和安全门槛，再选择成本最低的合格路线。
+- 委派前强制生成详细任务书与测试书；交付后强制生成结构化结果与交付报告。
+- 写任务在隔离 Git worktree 中执行，运行精确验证命令，进行身份盲化独立审查，只将已验证提交集成到专用分支。
+- 只有总分至少 80/100、所有必需测试通过且没有 High/Critical 问题时才完成。
+- 项目内保存完整证据，可选把匿名聚合结果写入用户级历史，用于后续路由。
 
-它既支持单模型选择，也支持多模型分工。例如：先用便宜模型做大范围仓库探索，再用均衡模型实现，最后只在高风险审查阶段升级到更强模型。
+下游 Agent 不能替代 Codex 制定计划，也不能静默扩大已批准范围。
 
-每次任务结束后，skill 会要求记录或提醒你记录：
+## 运行要求与执行器可用性
 
-- 实际使用的模型
-- 缓存未命中输入 tokens 和缓存命中输入 tokens
-- 缓存命中率
-- 输出 tokens
-- 预估成本
-- 是否发生升级或返工
-- 人工效果评分，范围为 1 到 5
-- 一条用于未来路由改进的简短经验
+- `scripts/router.mjs` 需要 Node.js `18.18+`，运行时零第三方依赖。
+- 写任务需要支持 worktree 的 Git。
+- 执行阶段至少需要一个已安装且已认证的 CLI 路线；计划仍由 Codex 完成。
 
-## 为什么需要它
+| 执行器 | 目录行为 | 重要限制 |
+| --- | --- | --- |
+| Codex | 运行时探测 | GPT-5.6 Sol/Terra/Luna 目录项要求 Codex CLI `0.144.0+`，且账号必须具备访问权。 |
+| Claude Code | 运行时探测 | `haiku`、`sonnet`、`opus` alias 取决于当前账号和配置。 |
+| Qoder | 可选、运行时探测 | 插件不会安装 Qoder；tier 会探测，易变的具体模型 ID 必须运行时确认。 |
+| Generic | 仅人工配置 | 必须验证绝对 executable、参数数组、输出解析与能力；不会隐式调用 shell。 |
 
-编码 agent 很容易默认使用更强、更贵的模型，即使任务只是一个小改动。这个插件把模型选择显式放进计划里，让成本、速度和质量之间的取舍在动手前就变得可审阅。
+GLM-5.2 Claude Code profile 与 `qwen3.7-plus` Qoder 条目只是人工配置示例，不代表已经安装或可用。插件不会创建供应商 profile，也不管理 API Key。
 
-模型目录是手动维护的，这是有意设计。价格和供应商可用性经常变化，所以插件不会实时抓取价格，也不会在价格为空时编造精确成本。
+查看实际可用性：
 
-任务结果日志负责形成反馈闭环：如果便宜模型在相似任务上持续得到高分，之后就可以继续优先选择它；如果它经常导致返工或低评分，之后就更早升级到更强模型或增加审查阶段。
+```bash
+node save-money-model-router/skills/route-models/scripts/router.mjs doctor
+```
+
+普通探测绝不会调用付费模型。确认某个动态模型路线时，必须同时设置环境开关并显式指定模型：
+
+```bash
+SAVE_MONEY_ROUTER_ENABLE_PAID_SMOKE=1 \
+  node save-money-model-router/skills/route-models/scripts/router.mjs doctor \
+  --paid-smoke <model-key> --json > doctor-report.json
+```
+
+`assess` 也支持同样的 `--paid-smoke`，或读取 `--doctor-report doctor-report.json`。评估结果会把与目录 hash 绑定的执行器/模型证据写入计划；`prepare` 和 `resume` 会重新探测执行器，并拒绝目录、供应商、版本、profile 或访问状态漂移。
+
+## 生命周期与批准
+
+在 Plan Mode 中，skill 只做只读仓库探索、`doctor`、`assess` 和目录校验，输出决策完整的计划与 `Model Routing` 段落，然后停在一次显式批准门。批准前不会创建 `.agent-routing/`、worktree、分支或实现改动。
+
+批准与规范化计划的 SHA-256 绑定。范围、接口、安全、权限或测试发生实质变化时，旧 hash 失效并返回规划。
+
+批准后，每个委派任务都必须收到：
+
+- `task-brief.md`：目标、已确认决策、上下文、范围/非范围、允许路径、接口、依赖、验收、权限和升级条件。
+- `test-plan.md`：精确命令、场景、失败用例、预期证据和防伪规则。
+- `task.json`：与两份文档一致的机器契约和强制输出 schema。
+
+每个实现/测试 Agent 必须返回 `result.json` 和 `delivery-report.md`；审查 Agent 必须返回 Markdown 与 JSON scorecard。完整协议由 [`SKILL.md`](save-money-model-router/skills/route-models/SKILL.md) 直接链接。
+
+## CLI
+
+用命令帮助查看当前精确参数：
+
+```bash
+node save-money-model-router/skills/route-models/scripts/router.mjs <command> --help
+```
+
+公开命令：
+
+```text
+doctor
+assess
+prepare --approved-plan-hash <sha256>
+run
+status
+cancel
+resume
+score
+history summarize
+history import-md
+catalog validate
+catalog sync-md
+```
+
+`doctor`、`assess`、`status`、`history summarize`、`catalog validate` 是只读命令。会修改状态的准备/执行/历史/目录命令将创建或更新运行/源码产物，并在适用时要求已批准 run。
+
+`run` 会执行 DAG，并自动继续完成客观验证、独立评分、最多两轮修复、隔离集成和集成检查；`score` 仍可用于对保留的 run 进行显式重新评分。
 
 ## 本地安装与测试
 
-在本仓库根目录运行：
+### Codex skill 开发
+
+把 skill 目录复制或软链接到 Codex skills 目录，然后重启 Codex：
+
+```bash
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+ln -s "$(pwd)/save-money-model-router/skills/route-models" "${CODEX_HOME:-$HOME/.codex}/skills/route-models"
+```
+
+使用 `$route-models` 调用。包级 `.codex-plugin/plugin.json` 采用当前最小 `skills` manifest 字段，可通过 Codex marketplace 分发。当前 Codex CLI 从已配置 marketplace snapshot 安装插件，不接受任意插件目录作为直接安装参数。
+
+### Claude Code 兼容
 
 ```bash
 claude --plugin-dir ./save-money-model-router
 ```
 
-然后在 Claude Code 中调用：
+然后调用：
 
 ```text
 /save-money-model-router:route-models
 ```
 
-校验插件：
+本地校验：
 
 ```bash
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" \
+  save-money-model-router/skills/route-models
 claude plugin validate ./save-money-model-router --strict
+node save-money-model-router/skills/route-models/scripts/router.mjs catalog validate
+node --test save-money-model-router/skills/route-models/scripts/tests/*.test.mjs
 ```
 
-## 可视化编辑器
+第一条与最后一条要求相应开发工具/测试已存在。默认不会调用任何真实付费模型做 smoke test。
 
-用浏览器打开：
+## 安全模型
+
+- Adapter 始终通过 executable + 参数数组启动进程，`shell: false`；prompt 不会再次按 shell 解析。
+- 写任务使用独立 worktree/分支；允许路径重叠的任务串行。
+- 不复制、stash、reset 或 clean 用户未提交修改；计划依赖这些修改时进入阻塞。
+- 只集成到 `codex/orchestrator/<run-id>/integration`；不合并到用户分支、不 push、不建 PR、不部署。
+- 目录和编辑器没有 Key 输入字段；供应商配置由用户管理。
+- 日志与全局历史会移除凭据、认证头、敏感环境值、仓库身份、prompt、代码、diff 与 session/commit ID。
+- 客观测试证据优先于模型判断；省钱不能绕过测试、审查或安全策略。
+
+## 运行产物与经验历史
+
+项目完整证据保存于：
 
 ```text
-save-money-model-router/assets/model-catalog-editor.html
+.agent-routing/runs/<run-id>/
 ```
 
-编辑器支持：
+其中包含 `approved-plan.json`、`approved-runtime-plan.json`、不可变计划 hash、`plan.json`、`state.json`、任务/测试交接、身份盲化的 `evidence-package.md`、事件、patch/commit、验证证据、交付报告、任务与汇总审查 scorecard、`integration-result.json`、集成元数据与项目 outcome。本仓库只忽略根目录运行时 `.agent-routing/`；嵌套的源码 fixture 仍可跟踪。
 
-- 新增、编辑、删除模型行
-- 填写缓存未命中输入价格、缓存命中输入价格和输出价格
-- 编辑速度、上下文、能力评分、优势、避免场景和可用性
-- 导入和导出 `model-catalog.json`
-- 浏览器支持 File System Access API 时直接保存，否则下载 JSON 文件
-- 生成 `model-catalog.md` 的 Markdown 镜像
-- 生成 `.claude/model-routing-outcomes.md` 的任务结果行
-
-## 模型目录
-
-结构化真源：
+可选用户级匿名经验保存于：
 
 ```text
-save-money-model-router/skills/route-models/references/model-catalog.json
+~/.codex/model-routing/outcomes.jsonl
 ```
 
-可读镜像：
+只记录匿名任务特征、角色/路线、质量、客观测试结果、返工、成本/用量、时延与升级。可在目录策略中关闭。至少有 3 个相似真实样本后才影响路由，并使用 5 个虚拟先验样本与 90 天半衰期；历史永远不能降低安全门槛。
 
-```text
-save-money-model-router/skills/route-models/references/model-catalog.md
-```
+`.claude/model-routing-outcomes.md` 仅保留为旧日志导入和可读导出，JSONL 才是真源，人工 `1–5` 分是可选字段。
 
-初始示例行包含 `haiku`、`sonnet` 和 `opus`。JSON 价格为空时是 `null`，Markdown 中显示为 `TODO`。当你希望插件输出精确成本时，需要手动填入缓存未命中输入价格、缓存命中输入价格和输出 token 价格。
+## 目录编辑器
 
-标记为 `manual` 的模型默认只用于规划参考。除非你的 Claude Code 环境已经可以实际调用该模型，例如已经配置 Claude Code Router，否则插件不会把它当作可直接执行的选择。
+在浏览器打开 [`save-money-model-router/assets/model-catalog-editor.html`](save-money-model-router/assets/model-catalog-editor.html)。编辑器维护/import/export v2 executor、模型/profile、路由门槛和历史数据，校验 JSON 并生成 Markdown 镜像；不提供 Secret/API Key 输入框。
 
-## 任务结果日志
+结构化真源：[`model-catalog.json`](save-money-model-router/skills/route-models/references/model-catalog.json)。可读镜像：[`model-catalog.md`](save-money-model-router/skills/route-models/references/model-catalog.md)。
 
-为了让模型选择持续改进，建议在项目内维护：
+## 设计参考
 
-```text
-.claude/model-routing-outcomes.md
-```
+实现依据当前一手资料，包括 [Codex 子 Agent](https://learn.chatgpt.com/docs/agent-configuration/subagents)、[结构化 `codex exec`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec)、[GPT-5.6 的 Codex 最低版本](https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt)、[OpenAI 模型 ID 与价格](https://developers.openai.com/api/docs/models)、[Qoder 非交互 CLI](https://docs.qoder.com/en/cli/using-cli)、[Qoder 模型选择](https://docs.qoder.com/en/cli/model)以及 [Z.AI 的用户自管 Claude Code 配置](https://docs.z.ai/devpack/tool/claude)。
 
-模板在：
-
-```text
-save-money-model-router/skills/route-models/references/usage-log-template.md
-```
-
-之后规划相似任务时，skill 会把近期结果作为模型选择的辅助依据。
-
-## Claude Code Router
-
-这个插件不依赖 Claude Code Router。它只负责在计划中产出模型路由决策。
-
-如果你之后配置了 Claude Code Router，可以把外部供应商模型加入模型目录，并根据你的本地环境把它们标记为可用。
+Adapter、worktree 隔离和 verifier 闭环还参考了开源项目 [OpenAI Codex Claude 插件](https://github.com/openai/codex-plugin-cc)、[Agent Orchestrator](https://github.com/AgentWrapper/agent-orchestrator)和 [Agent-as-a-Router / ACRouter](https://github.com/LanceZPF/agent-as-a-router)。这些只是设计参考，不是运行时依赖。
 
 ## 许可证
 
