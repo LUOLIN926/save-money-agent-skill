@@ -2,16 +2,18 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "save-money-model-router",
   "displayName": "Save Money Model Router",
-  "version": "0.1.0",
-  "description": "Adds a planning skill and advisor agent that choose cache-aware, cost-aware Claude Code models from a manual catalog and outcome history.",
+  "version": "0.2.0",
+  "description": "Codex-first multi-model orchestration with Claude Code command compatibility, isolated execution, independent review, and outcome learning.",
   "author": {
     "name": "Local"
   },
   "keywords": [
+    "codex",
     "claude-code",
+    "multi-agent",
     "model-routing",
-    "cost",
-    "planning"
+    "planning",
+    "verification"
   ],
   "license": "MIT"
 }

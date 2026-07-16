@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a reproducible defect in routing, execution, verification, review, or documentation.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include credentials, private prompts, proprietary code, or unredacted run artifacts. Security vulnerabilities must follow SECURITY.md.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Provide the smallest synthetic example and exact commands.
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      placeholder: "v20.19.0"
+    validations:
+      required: true
+  - type: textarea
+    id: executors
+    attributes:
+      label: Executor versions and doctor output
+      description: Provide redacted Codex, Claude Code, or Qoder versions and relevant doctor diagnostics.
+  - type: dropdown
+    id: task_mode
+    attributes:
+      label: Task mode
+      options:
+        - Read-only
+        - Write task with worktree
+        - Catalog/editor only
+        - Documentation/plugin packaging
+        - Unknown
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted evidence
+      description: Include relevant exit codes and short redacted logs.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Safety confirmation
+      options:
+        - label: I removed credentials, private prompts, proprietary source, repository paths, and personal data.
+          required: true
+        - label: This is not a security vulnerability requiring private disclosure.
+          required: true

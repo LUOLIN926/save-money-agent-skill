@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "id",
+    "role",
+    "objective",
+    "read_only",
+    "depends_on",
+    "allowed_paths",
+    "acceptance_criteria",
+    "test_plan",
+    "executor_key"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
+    "role": { "enum": ["planning", "implementation", "testing", "review", "repair"] },
+    "objective": { "type": "string", "minLength": 1 },
+    "read_only": { "type": "boolean" },
+    "depends_on": { "type": "array", "items": { "type": "string" } },
+    "allowed_paths": { "type": "array", "items": { "type": "string" } },
+    "acceptance_criteria": { "type": "array", "minItems": 1 },
+    "test_plan": { "type": "object" },
+    "executor_key": { "type": "string", "minLength": 1 },
+    "model": { "type": ["string", "null"] },
+    "model_key": { "type": ["string", "null"] },
+    "profile": { "type": ["string", "null"] }
+  }
+}

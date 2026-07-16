@@ -1,0 +1,38 @@
+name: Feature request
+description: Propose an improvement to routing, adapters, workflow, review, catalog, or documentation.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What limitation or user need should be addressed?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the desired workflow and observable acceptance criteria.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Security, privacy, and compatibility
+      description: Explain effects on approvals, model access, commands, worktrees, schemas, review independence, redaction, or provider compatibility.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Contribution scope
+      options:
+        - label: I understand that cost/history must not weaken capability, test, review, approval, or safety gates.
+          required: true
