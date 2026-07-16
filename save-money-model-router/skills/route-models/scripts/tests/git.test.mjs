@@ -12,7 +12,7 @@ import {
   integrateCommits,
   isWorkingTreeClean,
 } from '../lib/git.mjs';
-import { git, withTempDir } from './helpers.mjs';
+import { configureGitIdentity, git, withTempDir } from './helpers.mjs';
 
 async function repositoryFixture(t) {
   const root = await withTempDir(t, 'model-router-worktree-');
@@ -20,6 +20,7 @@ async function repositoryFixture(t) {
   const worktreeRoot = path.join(root, 'worktrees');
   await mkdir(repository);
   await git(repository, 'init', '--initial-branch=main');
+  await configureGitIdentity(repository);
   await writeFile(path.join(repository, 'README.md'), '# fixture\n');
   await git(repository, 'add', 'README.md');
   await git(repository, 'commit', '-m', 'initial fixture');

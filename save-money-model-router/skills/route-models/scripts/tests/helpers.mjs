@@ -34,9 +34,15 @@ export async function git(cwd, ...args) {
   return stdout.trim();
 }
 
+export async function configureGitIdentity(repository) {
+  await git(repository, 'config', 'user.name', 'Model Router Tests');
+  await git(repository, 'config', 'user.email', 'router-tests@example.invalid');
+}
+
 export async function createGitRepository(t) {
   const repository = await withTempDir(t, 'model-router-git-');
   await git(repository, 'init', '--initial-branch=main');
+  await configureGitIdentity(repository);
   await writeFile(path.join(repository, 'README.md'), '# fixture\n');
   await git(repository, 'add', 'README.md');
   await git(repository, 'commit', '-m', 'fixture root');
