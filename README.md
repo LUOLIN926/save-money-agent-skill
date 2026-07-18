@@ -5,7 +5,7 @@
 [![CI](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js 18.18+](https://img.shields.io/badge/Node.js-18.18%2B-339933.svg)](https://nodejs.org/)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](CHANGELOG.md)
 
 A Codex-first skill/plugin that plans and orchestrates coding work across verified CLI agents. Codex remains the planning controller; Codex, Claude Code, Qoder, or an explicitly configured Generic CLI can implement, test, or independently review bounded tasks.
 
@@ -18,7 +18,7 @@ assess → plan → approve once → prepare → execute → verify → cross-mo
 
 It preserves the Claude Code command `/save-money-model-router:route-models` while also packaging the skill for Codex through `.codex-plugin/plugin.json` and `skills/route-models/agents/openai.yaml`.
 
-## What v0.2.0 does
+## What v0.3.0 does
 
 - Scores eight task dimensions from 0–3 and classifies work as Tiny, Standard, Hard, or Critical.
 - Probes installation, authentication, CLI version, model access, context, role capability, and risk limits before routing.
@@ -27,6 +27,7 @@ It preserves the Claude Code command `/save-money-model-router:route-models` whi
 - Runs writers in isolated Git worktrees, verifies exact commands, performs identity-blind independent review, and integrates only verified commits into a dedicated branch.
 - Completes only at 80/100 or higher, with all required tests passing and no High/Critical finding.
 - Stores full project evidence locally and can add a redacted anonymous aggregate to user-global history for future routing.
+- Optionally syncs Artificial Analysis model benchmarks, builds a role-specific capability profile, and uses exact model-ID evidence before cost when candidates are comparable.
 
 Codex is the only planner. Downstream agents are implementers, testers, or reviewers; they cannot silently change the approved plan.
 
@@ -35,6 +36,7 @@ Codex is the only planner. Downstream agents are implementers, testers, or revie
 - Node.js `18.18+` for `scripts/router.mjs` (zero third-party runtime dependencies).
 - Git with worktree support for write tasks.
 - At least one installed/authenticated CLI route for execution; planning itself remains in Codex.
+- An optional `ARTIFICIAL_ANALYSIS_API_KEY` for benchmark synchronization; the key stays in the environment and is never stored by the plugin.
 
 | Executor | Catalog behavior | Important limitation |
 | --- | --- | --- |
@@ -60,6 +62,25 @@ SAVE_MONEY_ROUTER_ENABLE_PAID_SMOKE=1 \
 ```
 
 `assess` accepts the same opt-in `--paid-smoke` option or `--doctor-report doctor-report.json`. It embeds catalog-bound executor/model evidence in the plan; `prepare` and `resume` re-probe executors and reject catalog, provider, version, profile, or access drift.
+
+## Artificial Analysis capability evidence
+
+Sync the official structured API into the user cache, then map catalog routes to exact stable Artificial Analysis model IDs in the catalog editor:
+
+```bash
+ARTIFICIAL_ANALYSIS_API_KEY=... \
+  node save-money-model-router/skills/route-models/scripts/router.mjs \
+  benchmarks sync artificial-analysis
+
+node save-money-model-router/skills/route-models/scripts/router.mjs \
+  benchmarks status artificial-analysis
+```
+
+Free-tier data is the default; add `--tier pro` only when the key has Pro access. The normalized snapshot is stored at `~/.codex/model-routing/benchmarks/artificial-analysis.json`, remains fresh for seven days, and may be used with a stale warning for up to 30 days. Use `assess --benchmark-snapshot PATH` for an explicit snapshot or `--ignore-benchmarks` to disable this evidence for one plan.
+
+External scores never enable an unavailable model or weaken safety, tests, review independence, or history gates. Dynamic aliases and Qoder tiers remain unmapped until their exact model/effort identity is confirmed. Artificial Analysis pricing is source evidence only, not Codex/Claude/Qoder subscription cost.
+
+Data source: [Artificial Analysis](https://artificialanalysis.ai/). See the [Data API documentation](https://artificialanalysis.ai/data-api/docs) and [Coding Agent Index methodology](https://artificialanalysis.ai/methodology/coding-agents-benchmarking).
 
 ## Lifecycle and approval
 
@@ -98,6 +119,9 @@ history summarize
 history import-md
 catalog validate
 catalog sync-md
+benchmarks sync artificial-analysis
+benchmarks status artificial-analysis
+benchmarks validate
 ```
 
 `doctor`, `assess`, `status`, `history summarize`, and `catalog validate` are read-only. Mutating preparation/execution/history/catalog commands create or update runtime/source artifacts and require an approved run where applicable.
@@ -173,13 +197,13 @@ It contains anonymous features, role/route, quality, objective test outcome, rep
 
 ## Catalog editor
 
-Open [`save-money-model-router/assets/model-catalog-editor.html`](save-money-model-router/assets/model-catalog-editor.html) in a browser. It edits/imports/exports v2 executors, models/profiles, routing thresholds, and history data; validates and mirrors the JSON catalog; and does not provide secret/API-key inputs.
+Open [`save-money-model-router/assets/model-catalog-editor.html`](save-money-model-router/assets/model-catalog-editor.html) in a browser. It edits/imports/exports v2.1 executors, models/profiles, routing thresholds, and history data; imports local Artificial Analysis snapshots, maintains exact stable-ID mappings, calculates role/class percentile fit, displays freshness, validates and mirrors the JSON catalog, and does not provide secret/API-key inputs or make API requests. Dynamic Claude aliases and Qoder tiers stay visibly unmapped until replaced by a confirmed underlying model identity.
 
 Structured truth: [`model-catalog.json`](save-money-model-router/skills/route-models/references/model-catalog.json). Readable mirror: [`model-catalog.md`](save-money-model-router/skills/route-models/references/model-catalog.md).
 
 ## Design references
 
-The implementation follows current primary documentation for [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [structured `codex exec`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec), [GPT-5.6 Codex minimum versions](https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt), [OpenAI model IDs/pricing](https://developers.openai.com/api/docs/models), [Qoder non-interactive CLI](https://docs.qoder.com/en/cli/using-cli), [Qoder model selection](https://docs.qoder.com/en/cli/model), and [Z.AI’s user-managed Claude Code configuration](https://docs.z.ai/devpack/tool/claude).
+The implementation follows current primary documentation for [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [structured `codex exec`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec), [GPT-5.6 Codex minimum versions](https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt), [OpenAI model IDs/pricing](https://developers.openai.com/api/docs/models), [Qoder non-interactive CLI](https://docs.qoder.com/en/cli/using-cli), [Qoder model selection](https://docs.qoder.com/en/cli/model), [Z.AI’s user-managed Claude Code configuration](https://docs.z.ai/devpack/tool/claude), and the [Artificial Analysis Data API](https://artificialanalysis.ai/data-api/docs).
 
 Adapter/worktree/verifier design was also informed by the open-source [OpenAI Codex Claude plugin](https://github.com/openai/codex-plugin-cc), [Agent Orchestrator](https://github.com/AgentWrapper/agent-orchestrator), and [Agent-as-a-Router / ACRouter](https://github.com/LanceZPF/agent-as-a-router). These are references, not runtime dependencies.
 

@@ -18,7 +18,7 @@ All JSON is UTF-8, uses ISO-8601 UTC timestamps, lowercase SHA-256 hex digests, 
 
 ```json
 {
-  "version": "2.0",
+  "version": "2.1",
   "updated_at": "YYYY-MM-DD",
   "currency": "USD",
   "executors": [],
@@ -57,6 +57,26 @@ Executor rows contain:
   "notes": ""
 }
 ```
+
+Catalog v2.1 optionally adds an exact external identity mapping:
+
+```json
+{
+  "external_evidence": {
+    "artificial_analysis": {
+      "model_id": "stable-api-id",
+      "slug": "audit-only-slug",
+      "variant": null,
+      "reasoning_effort": null,
+      "identity_confirmed": true
+    }
+  }
+}
+```
+
+`model_id` and `identity_confirmed: true` are mandatory when the mapping object exists. Name/slug similarity is never sufficient. Catalog `2.0` remains valid and behaves as before.
+
+An Artificial Analysis snapshot has schema `1.0`, exact source/attribution metadata, `fetched_at`, requested endpoint tier, served subscription tier, parent Intelligence Index version, quota numbers, normalized allowlisted models/evaluations/pricing/performance, and a canonical SHA-256 `digest`. The snapshot is user-cache data and is never embedded in the catalog or global history.
 
 Model/profile rows contain:
 

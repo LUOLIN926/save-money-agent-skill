@@ -4,6 +4,13 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAdapters, probeAdapters } from './lib/adapters.mjs';
+import {
+  artificialAnalysisDoctorStatus,
+  benchmarkCacheStatus,
+  DEFAULT_BENCHMARK_CACHE,
+  syncArtificialAnalysis,
+  validateBenchmarkSnapshot,
+} from './lib/artificial-analysis.mjs';
 import { assessPlan, planHash } from './lib/assessment.mjs';
 import {
   compareVersions,
@@ -53,6 +60,9 @@ Usage:
   router.mjs history import-md --input PATH [--output PATH]
   router.mjs catalog validate [PATH|--catalog PATH] [--json]
   router.mjs catalog sync-md [PATH|--catalog PATH] [--output PATH]
+  router.mjs benchmarks sync artificial-analysis [--tier free|pro] [--cache PATH] [--json]
+  router.mjs benchmarks status artificial-analysis [--cache PATH] [--json]
+  router.mjs benchmarks validate SNAPSHOT [--json]
 `;
 }
 
@@ -143,6 +153,11 @@ async function doctor(catalogPath, options = {}) {
     }
   }
   const models = catalog.models.map((model) => modelDoctorStatus(model, probes, confirmedModels));
+  const benchmarkPolicy = catalog.routing_policy?.external_benchmarks?.artificial_analysis ?? {};
+  const externalBenchmarks = await artificialAnalysisDoctorStatus(
+    options.benchmarkCache ?? DEFAULT_BENCHMARK_CACHE,
+    benchmarkFreshnessOptions(benchmarkPolicy),
+  );
   return {
     ok: true,
     catalog: path.resolve(catalogPath),
@@ -153,6 +168,7 @@ async function doctor(catalogPath, options = {}) {
     models,
     model_statuses: Object.fromEntries(models.map((model) => [model.model_key, model])),
     paid_smoke: paidSmoke,
+    external_benchmarks: { artificial_analysis: externalBenchmarks },
     probes,
   };
 }
@@ -165,6 +181,8 @@ function printDoctor(result, json) {
   }
   const eligibleModels = result.models.filter((model) => model.eligible).map((model) => model.model_key);
   console.log(`Eligible catalog models: ${eligibleModels.length ? eligibleModels.join(', ') : 'none confirmed'}`);
+  const benchmark = result.external_benchmarks?.artificial_analysis;
+  if (benchmark) console.log(`Artificial Analysis: cache ${benchmark.cache_state}, API key ${benchmark.api_key_configured ? 'configured' : 'not configured'}`);
 }
 
 function printAssessment(result, json) {
@@ -174,6 +192,8 @@ function printAssessment(result, json) {
   for (const [role, route] of Object.entries(result.routes)) {
     console.log(`${role}: ${route.selected?.model_key ?? 'no eligible model'}`);
   }
+  const evidence = result.external_capability_evidence;
+  console.log(`External capability evidence: ${evidence?.snapshot_digest ? `Artificial Analysis ${evidence.intelligence_index_version ?? 'unversioned'} (${evidence.freshness?.state ?? 'unknown freshness'})` : evidence?.reason ?? 'unavailable'}`);
 }
 
 async function handleDoctor(flags) {
@@ -215,7 +235,35 @@ async function handleAssess(flags) {
     role: 'planning',
   };
   const historyAdjustments = historyAdjustment(history, target);
-  const result = assessPlan(input, catalog, { probes, modelStatuses: diagnosis.model_statuses, historyAdjustments });
+  if (flags['benchmark-snapshot'] && flags['ignore-benchmarks']) {
+    throw new Error('Use either --benchmark-snapshot or --ignore-benchmarks, not both');
+  }
+  let benchmarkSnapshot;
+  let benchmarkStatus = 'ignored';
+  let benchmarkReason = flags['ignore-benchmarks'] ? 'explicitly_ignored' : 'no_usable_snapshot';
+  let benchmarkFreshnessResult;
+  const benchmarkPolicy = catalog.routing_policy?.external_benchmarks?.artificial_analysis ?? {};
+  if (benchmarkPolicy.enabled === false) {
+    benchmarkReason = 'catalog_policy_disabled';
+  } else if (!flags['ignore-benchmarks']) {
+    const snapshotPath = flags['benchmark-snapshot']
+      ? path.resolve(String(flags['benchmark-snapshot']))
+      : DEFAULT_BENCHMARK_CACHE;
+    const status = await benchmarkCacheStatus(snapshotPath, benchmarkFreshnessOptions(benchmarkPolicy));
+    benchmarkStatus = status.state;
+    benchmarkFreshnessResult = { state: status.state, age_ms: status.age_ms ?? null, usable: status.usable };
+    if (status.usable) benchmarkSnapshot = status.snapshot;
+    else benchmarkReason = status.state === 'missing' ? 'snapshot_missing' : `snapshot_${status.state}`;
+  }
+  const result = assessPlan(input, catalog, {
+    probes,
+    modelStatuses: diagnosis.model_statuses,
+    historyAdjustments,
+    benchmarkSnapshot,
+    benchmarkStatus,
+    benchmarkReason,
+    benchmarkFreshness: benchmarkFreshnessResult,
+  });
   result.doctor_evidence = {
     catalog_hash: diagnosis.catalog_hash,
     generated_at: diagnosis.generated_at ?? null,
@@ -225,6 +273,70 @@ async function handleAssess(flags) {
   };
   result.plan_hash = planHash(result);
   printAssessment(result, Boolean(flags.json));
+}
+
+function benchmarkFreshnessOptions(policy = {}) {
+  const cacheHours = Number(policy.cache_ttl_hours);
+  const staleHours = Number(policy.maximum_stale_hours);
+  return {
+    ...(Number.isFinite(cacheHours) && cacheHours > 0 ? { freshMs: cacheHours * 60 * 60 * 1000 } : {}),
+    ...(Number.isFinite(staleHours) && staleHours > 0 ? { maxStaleMs: staleHours * 60 * 60 * 1000 } : {}),
+  };
+}
+
+function benchmarkSummary(result) {
+  const snapshot = result.snapshot;
+  return {
+    synced: result.synced,
+    fallback: result.fallback,
+    reason: result.reason ?? null,
+    cache: result.cache,
+    freshness: result.freshness,
+    source: snapshot?.source ?? 'artificial-analysis',
+    attribution: snapshot?.attribution ?? 'Data source: Artificial Analysis',
+    source_url: snapshot?.source_url ?? 'https://artificialanalysis.ai/',
+    fetched_at: snapshot?.fetched_at ?? null,
+    endpoint_tier: snapshot?.endpoint_tier ?? null,
+    served_tier: snapshot?.served_tier ?? null,
+    intelligence_index_version: snapshot?.intelligence_index_version ?? null,
+    digest: snapshot?.digest ?? null,
+    models: snapshot?.models?.length ?? 0,
+    quota: snapshot?.quota ?? null,
+  };
+}
+
+async function handleBenchmarks(positionals, flags) {
+  const action = positionals[1];
+  if (action === 'validate') {
+    const snapshotPath = positionals[2] ?? (typeof flags.snapshot === 'string' ? flags.snapshot : null);
+    if (!snapshotPath) throw new Error('benchmarks validate requires a snapshot path');
+    const validation = validateBenchmarkSnapshot(await readJson(path.resolve(snapshotPath)));
+    const output = {
+      valid: validation.valid,
+      errors: validation.errors,
+      source: validation.snapshot?.source ?? null,
+      fetched_at: validation.snapshot?.fetched_at ?? null,
+      digest: validation.snapshot?.digest ?? null,
+      models: validation.snapshot?.models?.length ?? 0,
+    };
+    printJson(output);
+    if (!validation.valid) process.exitCode = 1;
+    return;
+  }
+  const source = positionals[2];
+  if (source !== 'artificial-analysis') throw new Error(`benchmarks ${action ?? ''} requires source artificial-analysis`);
+  const cachePath = flags.cache ? path.resolve(String(flags.cache)) : DEFAULT_BENCHMARK_CACHE;
+  if (action === 'sync') {
+    const result = await syncArtificialAnalysis({ tier: String(flags.tier ?? 'free'), cachePath });
+    printJson(benchmarkSummary(result));
+    return;
+  }
+  if (action === 'status') {
+    const status = await benchmarkCacheStatus(cachePath);
+    printJson({ ...status, snapshot: undefined, api_key_configured: Boolean(process.env.ARTIFICIAL_ANALYSIS_API_KEY) });
+    return;
+  }
+  throw new Error('benchmarks requires sync, status, or validate');
 }
 
 function printJson(value) {
@@ -289,6 +401,7 @@ async function main(argv) {
   if (command === 'score') return printJson(await scorePreparedRun(root, requireFlag(flags, 'run-id')));
   if (command === 'history') return handleHistory(positionals, flags);
   if (command === 'catalog') return handleCatalog(positionals, flags);
+  if (command === 'benchmarks') return handleBenchmarks(positionals, flags);
   throw new Error(`Unknown command: ${command}\n${usage()}`);
 }
 

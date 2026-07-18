@@ -6,6 +6,7 @@
 - [Eligibility and role thresholds](#eligibility-and-role-thresholds)
 - [Planner and reviewer policy](#planner-and-reviewer-policy)
 - [Cost-aware selection](#cost-aware-selection)
+- [External capability evidence](#external-capability-evidence)
 - [History algorithm](#history-algorithm)
 
 ## Difficulty
@@ -89,6 +90,21 @@ total_cost = input_cost + output_cost
 ```
 
 Use `unknown` when any input is unobserved.
+
+## External capability evidence
+
+Apply [external-benchmarks.md](external-benchmarks.md) after local eligibility and before cost ordering. Default role profiles are:
+
+| Role | Capability weights |
+| --- | --- |
+| Planning | Intelligence `0.50`, Agentic `0.30`, Coding `0.20` |
+| Implementation/repair | Coding `0.50`, Agentic `0.35`, Intelligence `0.15` |
+| Testing | Agentic `0.40`, Coding `0.35`, Intelligence `0.25` |
+| Review | Intelligence `0.40`, Coding `0.35`, Agentic `0.25` |
+
+Codex may replace a profile with supported Pro-only aspects when the plan records unique aspects, positive weights totaling `1`, and a rationale for every entry. Convert values to percentiles within the exact snapshot. Require the highest-weight aspect and at least `0.50` available weight; otherwise mark fit `unknown`.
+
+Fit targets are Tiny `0.25`, Standard `0.40`, Hard `0.60`, and Critical `0.75`. Prefer `meets` over `below` only when both candidates have comparable evidence from the same snapshot and parent Intelligence Index version. Missing evidence does not penalize a route. External evidence never changes executor/model availability, safety policy, required tests, reviewer independence, history exclusions, or observed executor cost.
 
 ## History algorithm
 

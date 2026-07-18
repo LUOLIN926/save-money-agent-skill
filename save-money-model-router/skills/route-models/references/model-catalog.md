@@ -1,6 +1,6 @@
 # Model Catalog
 
-Generated from `model-catalog.json` (version 2.0). The JSON file remains authoritative.
+Generated from `model-catalog.json` (version 2.1). The JSON file remains authoritative.
 
 ## Executors
 
@@ -13,22 +13,22 @@ Generated from `model-catalog.json` (version 2.0). The JSON file remains authori
 
 ## Models
 
-| Key | Display name | Provider | Executor | Model/profile | Availability | Minimum executor | Context | Speed | Plan | Code | Reason | Test | Review | Pricing (per 1M) | Max class | Disallow |
-|---|---|---|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|
-| codex-gpt-5.6-luna | GPT-5.6 Luna (Codex) | openai | codex | gpt-5.6-luna / unknown | probe | 0.144.0 | large | fast | 3 | 3 | 3 | 3 | 3 | miss 1 / hit 0.1 / out 6 | Standard | high-impact security or data decisions without stronger review |
-| codex-gpt-5.6-terra | GPT-5.6 Terra (Codex) | openai | codex | gpt-5.6-terra / unknown | probe | 0.144.0 | large | balanced | 4 | 4 | 4 | 4 | 4 | miss 2.5 / hit 0.25 / out 15 | Hard | sole reviewer for Critical security or irreversible data work |
-| codex-gpt-5.6-sol | GPT-5.6 Sol (Codex) | openai | codex | gpt-5.6-sol / unknown | probe | 0.144.0 | very-large | slower | 5 | 5 | 5 | 5 | 5 | miss 5 / hit 0.5 / out 30 | Critical |  |
-| claude-haiku-alias | Claude Code Haiku alias | anthropic | claude-code | haiku / unknown | probe | unknown | medium | fast | 2 | 2 | 2 | 2 | 2 | miss unknown / hit unknown / out unknown | Tiny | security-sensitive implementation, public API design, architecture decisions |
-| claude-sonnet-alias | Claude Code Sonnet alias | anthropic | claude-code | sonnet / unknown | probe | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | Hard | sole Critical security review |
-| claude-opus-alias | Claude Code Opus alias | anthropic | claude-code | opus / unknown | probe | unknown | very-large | slower | 5 | 5 | 5 | 5 | 5 | miss unknown / hit unknown / out unknown | Critical |  |
-| claude-glm-5.2-profile | GLM-5.2 via user-managed Claude Code profile | z-ai | claude-code | GLM-5.2 / user-managed-glm-5.2 | manual | unknown | very-large | slower | 4 | 5 | 5 | 4 | 4 | miss unknown / hit unknown / out unknown | Critical | use before profile and actual model mapping are verified |
-| qoder-lite-tier | Qoder Lite tier | qoder | qoder | lite / unknown | probe | unknown | medium | fast | 2 | 2 | 2 | 2 | 2 | miss unknown / hit unknown / out unknown | Tiny | security-sensitive or broad work |
-| qoder-efficient-tier | Qoder Efficient tier | qoder | qoder | efficient / unknown | probe | unknown | medium | fast | 3 | 3 | 3 | 3 | 3 | miss unknown / hit unknown / out unknown | Standard | sole high-risk review |
-| qoder-auto-tier | Qoder Auto tier | qoder | qoder | auto / unknown | probe | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | Hard | sole Critical review when underlying model identity is unknown |
-| qoder-performance-tier | Qoder Performance tier | qoder | qoder | performance / unknown | probe | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | Hard | sole Critical review when underlying model identity is unknown |
-| qoder-ultimate-tier | Qoder Ultimate tier | qoder | qoder | ultimate / unknown | probe | unknown | very-large | slower | 5 | 5 | 5 | 5 | 5 | miss unknown / hit unknown / out unknown | Critical | different-provider proof when underlying model identity is unknown |
-| qoder-qwen3.7-plus-manual | Qwen3.7 Plus via Qoder (manual example) | alibaba-qwen | qoder | qwen3.7-plus / unknown | manual | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | Hard | any task before the current account reports the exact model ID |
-| generic-manual-agent | Generic configured CLI agent | user-defined | generic | generic-manual-agent / user-defined | manual | unknown | medium | balanced | 1 | 1 | 1 | 1 | 1 | miss unknown / hit unknown / out unknown | Tiny | selection before manual capability validation, planning controller |
+| Key | Display name | Provider | Executor | Model/profile | Availability | Minimum executor | Context | Speed | Plan | Code | Reason | Test | Review | Pricing (per 1M) | Artificial Analysis ID/slug | Max class | Disallow |
+|---|---|---|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|---|
+| codex-gpt-5.6-luna | GPT-5.6 Luna (Codex) | openai | codex | gpt-5.6-luna / unknown | probe | 0.144.0 | large | fast | 3 | 3 | 3 | 3 | 3 | miss 1 / hit 0.1 / out 6 | unknown / unknown | Standard | high-impact security or data decisions without stronger review |
+| codex-gpt-5.6-terra | GPT-5.6 Terra (Codex) | openai | codex | gpt-5.6-terra / unknown | probe | 0.144.0 | large | balanced | 4 | 4 | 4 | 4 | 4 | miss 2.5 / hit 0.25 / out 15 | unknown / unknown | Hard | sole reviewer for Critical security or irreversible data work |
+| codex-gpt-5.6-sol | GPT-5.6 Sol (Codex) | openai | codex | gpt-5.6-sol / unknown | probe | 0.144.0 | very-large | slower | 5 | 5 | 5 | 5 | 5 | miss 5 / hit 0.5 / out 30 | unknown / unknown | Critical |  |
+| claude-haiku-alias | Claude Code Haiku alias | anthropic | claude-code | haiku / unknown | probe | unknown | medium | fast | 2 | 2 | 2 | 2 | 2 | miss unknown / hit unknown / out unknown | unknown / unknown | Tiny | security-sensitive implementation, public API design, architecture decisions |
+| claude-sonnet-alias | Claude Code Sonnet alias | anthropic | claude-code | sonnet / unknown | probe | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | unknown / unknown | Hard | sole Critical security review |
+| claude-opus-alias | Claude Code Opus alias | anthropic | claude-code | opus / unknown | probe | unknown | very-large | slower | 5 | 5 | 5 | 5 | 5 | miss unknown / hit unknown / out unknown | unknown / unknown | Critical |  |
+| claude-glm-5.2-profile | GLM-5.2 via user-managed Claude Code profile | z-ai | claude-code | GLM-5.2 / user-managed-glm-5.2 | manual | unknown | very-large | slower | 4 | 5 | 5 | 4 | 4 | miss unknown / hit unknown / out unknown | unknown / unknown | Critical | use before profile and actual model mapping are verified |
+| qoder-lite-tier | Qoder Lite tier | qoder | qoder | lite / unknown | probe | unknown | medium | fast | 2 | 2 | 2 | 2 | 2 | miss unknown / hit unknown / out unknown | unknown / unknown | Tiny | security-sensitive or broad work |
+| qoder-efficient-tier | Qoder Efficient tier | qoder | qoder | efficient / unknown | probe | unknown | medium | fast | 3 | 3 | 3 | 3 | 3 | miss unknown / hit unknown / out unknown | unknown / unknown | Standard | sole high-risk review |
+| qoder-auto-tier | Qoder Auto tier | qoder | qoder | auto / unknown | probe | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | unknown / unknown | Hard | sole Critical review when underlying model identity is unknown |
+| qoder-performance-tier | Qoder Performance tier | qoder | qoder | performance / unknown | probe | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | unknown / unknown | Hard | sole Critical review when underlying model identity is unknown |
+| qoder-ultimate-tier | Qoder Ultimate tier | qoder | qoder | ultimate / unknown | probe | unknown | very-large | slower | 5 | 5 | 5 | 5 | 5 | miss unknown / hit unknown / out unknown | unknown / unknown | Critical | different-provider proof when underlying model identity is unknown |
+| qoder-qwen3.7-plus-manual | Qwen3.7 Plus via Qoder (manual example) | alibaba-qwen | qoder | qwen3.7-plus / unknown | manual | unknown | large | balanced | 4 | 4 | 4 | 4 | 4 | miss unknown / hit unknown / out unknown | unknown / unknown | Hard | any task before the current account reports the exact model ID |
+| generic-manual-agent | Generic configured CLI agent | user-defined | generic | generic-manual-agent / user-defined | manual | unknown | medium | balanced | 1 | 1 | 1 | 1 | 1 | miss unknown / hit unknown / out unknown | unknown / unknown | Tiny | selection before manual capability validation, planning controller |
 
 ## Model guidance
 
@@ -126,6 +126,9 @@ Generated from `model-catalog.json` (version 2.0). The JSON file remains authori
 - https://docs.qoder.com/en/cli/using-cli
 - https://docs.qoder.com/en/cli/model
 - https://docs.z.ai/devpack/tool/claude
+- https://artificialanalysis.ai/data-api/docs
+- https://artificialanalysis.ai/models/
+- https://artificialanalysis.ai/methodology/coding-agents-benchmarking
 
 ## Routing policy
 
@@ -253,9 +256,29 @@ Generated from `model-catalog.json` (version 2.0). The JSON file remains authori
   "selection": {
     "strategy": "cheapest_eligible",
     "quality_before_cost": true,
+    "external_benchmark_evidence_before_cost_when_comparable": true,
     "history_is_bounded_tiebreaker": true,
     "unknown_price_behavior": "use lowest capability tier that clears thresholds, then catalog order",
     "latency_tiebreaker": "prefer faster only after quality and cost tie"
+  },
+  "external_benchmarks": {
+    "artificial_analysis": {
+      "enabled": true,
+      "authority": "advisory",
+      "default_tier": "free",
+      "cache_ttl_hours": 168,
+      "maximum_stale_hours": 720,
+      "missing_data_behavior": "unknown_without_penalty",
+      "identity_matching": "stable_model_id_only",
+      "fit_targets": {
+        "Tiny": 0.25,
+        "Standard": 0.4,
+        "Hard": 0.6,
+        "Critical": 0.75
+      },
+      "attribution": "Data source: Artificial Analysis",
+      "source_url": "https://artificialanalysis.ai/"
+    }
   },
   "concurrency": {
     "max_read_only_tasks": 3,

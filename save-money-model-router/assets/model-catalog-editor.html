@@ -550,6 +550,7 @@
           </button>
         </div>
         <input class="hidden-input" id="fileInput" type="file" accept="application/json,.json">
+        <input class="hidden-input" id="benchmarkFileInput" type="file" accept="application/json,.json">
         <input class="hidden-input" id="outcomeFileInput" type="file" accept="application/x-ndjson,application/json,.jsonl,.ndjson">
       </div>
     </header>
@@ -559,6 +560,7 @@
         <nav class="tabs" aria-label="Editor tabs">
           <button class="tab" type="button" id="executorsTab" aria-selected="true" aria-controls="executorsPanel">Executors</button>
           <button class="tab" type="button" id="catalogTab" aria-selected="false" aria-controls="catalogPanel">Model Catalog</button>
+          <button class="tab" type="button" id="benchmarksTab" aria-selected="false" aria-controls="benchmarksPanel">External Benchmarks</button>
           <button class="tab" type="button" id="policyTab" aria-selected="false" aria-controls="policyPanel">Routing Policy</button>
           <button class="tab" type="button" id="outcomesTab" aria-selected="false" aria-controls="outcomesPanel">Task Outcomes</button>
           <button class="tab" type="button" id="markdownTab" aria-selected="false" aria-controls="markdownPanel">Markdown Mirror</button>
@@ -611,6 +613,8 @@
                   <th>Reasoning</th>
                   <th>Testing</th>
                   <th>Review</th>
+                  <th>Artificial Analysis model</th>
+                  <th>External capability evidence</th>
                   <th>Strengths</th>
                   <th>Avoid for / risk constraints</th>
                   <th>Availability</th>
@@ -618,6 +622,32 @@
                 </tr>
               </thead>
               <tbody id="modelRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-body hide" id="benchmarksPanel">
+          <div class="section-head">
+            <div>
+              <h2>Artificial Analysis snapshot</h2>
+              <p>Import a snapshot created by <code>benchmarks sync artificial-analysis</code>. This page never requests the API and has no credential fields.</p>
+            </div>
+            <div class="toolbar">
+              <label>Fit role<select id="benchmarkRole"><option value="planning">Planner</option><option value="implementation">Implementer</option><option value="repair">Repair</option><option value="testing">Tester</option><option value="review">Reviewer</option></select></label>
+              <label>Task class<select id="benchmarkDifficulty"><option>Tiny</option><option selected>Standard</option><option>Hard</option><option>Critical</option></select></label>
+              <button class="btn" id="importBenchmarkBtn" type="button">Import snapshot</button>
+            </div>
+          </div>
+          <div class="result-strip">
+            <div class="metric"><div class="metric-label">Snapshot state</div><div class="metric-value" id="benchmarkState">not loaded</div><div class="metric-note" id="benchmarkFreshness">Import a local JSON snapshot</div></div>
+            <div class="metric"><div class="metric-label">Index / models</div><div class="metric-value" id="benchmarkVersion">unknown</div><div class="metric-note" id="benchmarkCount">0 models</div></div>
+            <div class="metric"><div class="metric-label">Capability profile</div><div class="metric-value" id="benchmarkProfile">implementation</div><div class="metric-note">Weighted within-snapshot percentile</div></div>
+            <div class="metric"><div class="metric-label">Attribution</div><div class="metric-value">Artificial Analysis</div><div class="metric-note"><a href="https://artificialanalysis.ai/" target="_blank" rel="noreferrer">Data source: Artificial Analysis</a></div></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Stable ID</th><th>Name</th><th>Slug</th><th>Intelligence</th><th>Coding</th><th>Agentic</th><th>Terminal</th><th>Long context</th><th>Instruction</th><th>Reliability</th><th>Selected fit</th></tr></thead>
+              <tbody id="benchmarkRows"><tr><td colspan="11">No snapshot loaded.</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -649,6 +679,12 @@
             <label>Virtual prior samples<input class="field" data-policy-path="history.virtual_prior_samples" type="number" min="0"></label>
             <label>History half-life days<input class="field" data-policy-path="history.half_life_days" type="number" min="1"></label>
             <label>Anonymous global history<select data-policy-path="history.global_enabled"><option value="true">enabled</option><option value="false">disabled</option></select></label>
+            <label>Benchmark cache hours<input class="field" data-policy-path="external_benchmarks.artificial_analysis.cache_ttl_hours" type="number" min="1"></label>
+            <label>Benchmark maximum stale hours<input class="field" data-policy-path="external_benchmarks.artificial_analysis.maximum_stale_hours" type="number" min="1"></label>
+            <label>Tiny benchmark target<input class="field" data-policy-path="external_benchmarks.artificial_analysis.fit_targets.Tiny" type="number" min="0" max="1" step="0.01"></label>
+            <label>Standard benchmark target<input class="field" data-policy-path="external_benchmarks.artificial_analysis.fit_targets.Standard" type="number" min="0" max="1" step="0.01"></label>
+            <label>Hard benchmark target<input class="field" data-policy-path="external_benchmarks.artificial_analysis.fit_targets.Hard" type="number" min="0" max="1" step="0.01"></label>
+            <label>Critical benchmark target<input class="field" data-policy-path="external_benchmarks.artificial_analysis.fit_targets.Critical" type="number" min="0" max="1" step="0.01"></label>
             <label class="span-4">Critical planner policy<textarea class="wide-text" data-policy-path="planner.by_class.Critical"></textarea></label>
           </div>
         </div>
@@ -772,6 +808,11 @@
           <div class="metric-value" id="validationLabel">Checking</div>
           <div class="metric-note">Required fields, score ranges, and duplicate keys</div>
         </div>
+        <div class="metric">
+          <div class="metric-label">Artificial Analysis</div>
+          <div class="metric-value" id="benchmarkSummary">not loaded</div>
+          <div class="metric-note">Local snapshot only · no API key input</div>
+        </div>
         <div class="status-list" id="statusList"></div>
       </aside>
     </main>
@@ -813,9 +854,24 @@
         selection: {
           strategy: "cheapest_eligible",
           quality_before_cost: true,
+          external_benchmark_evidence_before_cost_when_comparable: true,
           history_is_bounded_tiebreaker: true,
           unknown_price_behavior: "use lowest capability tier that clears thresholds, then catalog order",
           latency_tiebreaker: "prefer faster only after quality and cost tie"
+        },
+        external_benchmarks: {
+          artificial_analysis: {
+            enabled: true,
+            authority: "advisory",
+            default_tier: "free",
+            cache_ttl_hours: 168,
+            maximum_stale_hours: 720,
+            missing_data_behavior: "unknown_without_penalty",
+            identity_matching: "stable_model_id_only",
+            fit_targets: { Tiny: 0.25, Standard: 0.4, Hard: 0.6, Critical: 0.75 },
+            attribution: "Data source: Artificial Analysis",
+            source_url: "https://artificialanalysis.ai/"
+          }
         },
         concurrency: { max_read_only_tasks: 3, max_write_tasks: 2, overlapping_write_paths: "serialize" },
         execution: {
@@ -851,6 +907,19 @@
           similarity_threshold: 0.6,
           never_lower_safety_threshold: true
         }
+      };
+
+      const benchmarkProfiles = {
+        planning: [{ aspect: "intelligence", weight: 0.50 }, { aspect: "agentic", weight: 0.30 }, { aspect: "coding", weight: 0.20 }],
+        implementation: [{ aspect: "coding", weight: 0.50 }, { aspect: "agentic", weight: 0.35 }, { aspect: "intelligence", weight: 0.15 }],
+        repair: [{ aspect: "coding", weight: 0.50 }, { aspect: "agentic", weight: 0.35 }, { aspect: "intelligence", weight: 0.15 }],
+        testing: [{ aspect: "agentic", weight: 0.40 }, { aspect: "coding", weight: 0.35 }, { aspect: "intelligence", weight: 0.25 }],
+        review: [{ aspect: "intelligence", weight: 0.40 }, { aspect: "coding", weight: 0.35 }, { aspect: "agentic", weight: 0.25 }]
+      };
+      const benchmarkAspectFields = {
+        intelligence: "artificial_analysis_intelligence_index",
+        coding: "artificial_analysis_coding_index",
+        agentic: "artificial_analysis_agentic_index"
       };
 
       function clone(value) {
@@ -900,6 +969,7 @@
           context_tier: "large",
           context_window_tokens: null,
           scores: { planning: 3, coding: 3, reasoning: 3, testing: 3, review: 3 },
+          external_evidence: { artificial_analysis: null },
           risk_policy: { max_task_class: "Standard", disallow: [] },
           strengths: "",
           avoid_for: "",
@@ -908,7 +978,7 @@
       }
 
       const defaultCatalogV2 = {
-        version: "2.0",
+        version: "2.1",
         updated_at: new Date().toISOString(),
         currency: "USD",
         executors: [
@@ -936,6 +1006,7 @@
       };
 
       let catalog = clone(defaultCatalogV2);
+      let benchmarkSnapshot = null;
       let jsonFileHandle = null;
       let outcomeRecords = [];
       let latestOutcomeJson = "";
@@ -958,6 +1029,16 @@
         outcomeRow: byId("outcomeRow"),
         outcomeMarkdown: byId("outcomeMarkdown"),
         fileInput: byId("fileInput"),
+        benchmarkFileInput: byId("benchmarkFileInput"),
+        benchmarkRows: byId("benchmarkRows"),
+        benchmarkState: byId("benchmarkState"),
+        benchmarkFreshness: byId("benchmarkFreshness"),
+        benchmarkVersion: byId("benchmarkVersion"),
+        benchmarkCount: byId("benchmarkCount"),
+        benchmarkProfile: byId("benchmarkProfile"),
+        benchmarkRole: byId("benchmarkRole"),
+        benchmarkDifficulty: byId("benchmarkDifficulty"),
+        benchmarkSummary: byId("benchmarkSummary"),
         outcomeFileInput: byId("outcomeFileInput")
       };
 
@@ -1119,6 +1200,16 @@
           testing: score(scores.testing || Math.round(((scores.coding || 3) + (scores.review || 3)) / 2), 3),
           review: score(scores.review, 3)
         };
+        const artificialAnalysis = raw.external_evidence && raw.external_evidence.artificial_analysis;
+        row.external_evidence = Object.assign({}, raw.external_evidence || {}, {
+          artificial_analysis: artificialAnalysis && artificialAnalysis.model_id ? {
+            model_id: safeString(artificialAnalysis.model_id),
+            slug: nullableString(artificialAnalysis.slug),
+            variant: nullableString(artificialAnalysis.variant),
+            reasoning_effort: nullableString(artificialAnalysis.reasoning_effort),
+            identity_confirmed: artificialAnalysis.identity_confirmed === true
+          } : null
+        });
         row.risk_policy = Object.assign(row.risk_policy, raw.risk_policy || {});
         row.risk_policy.disallow = toStringArray(row.risk_policy.disallow);
         row.strengths = safeString(raw.strengths);
@@ -1170,7 +1261,7 @@
         const source = String(input && input.version || "1.0").startsWith("1") ? migrateV1(input || {}) : clone(input || {});
         return {
           ...source,
-          version: "2.0",
+          version: "2.1",
           updated_at: safeString(source.updated_at || new Date().toISOString()),
           currency: safeString(source.currency || "USD"),
           executors: Array.isArray(source.executors) ? source.executors.map(normalizeExecutor) : [],
@@ -1181,7 +1272,11 @@
       }
 
       function isNumericPath(path) {
-        return /(\.max|minimum_total|max_read_only_tasks|max_write_tasks|transient_start_retries|max_repair_cycles|reviewers|minimum_different_provider_reviewers|minimum_similar_samples|virtual_prior_samples|half_life_days)$/.test(path);
+        return /(\.max|minimum_total|max_read_only_tasks|max_write_tasks|transient_start_retries|max_repair_cycles|reviewers|minimum_different_provider_reviewers|minimum_similar_samples|virtual_prior_samples|half_life_days|cache_ttl_hours|maximum_stale_hours)$/.test(path);
+      }
+
+      function isFractionalPolicyPath(path) {
+        return /^external_benchmarks\.artificial_analysis\.fit_targets\.(Tiny|Standard|Hard|Critical)$/.test(path);
       }
 
       function isUnsafeCommand(value) {
@@ -1191,6 +1286,7 @@
       function render() {
         renderExecutors();
         renderModels();
+        renderBenchmarks();
         renderPolicy();
         renderModelOptions();
         renderSummary();
@@ -1227,6 +1323,72 @@
         return '<td><input class="score-field field" data-path="scores.' + field + '" type="number" min="1" max="5" step="1" value="' + escapeAttr(value) + '"></td>';
       }
 
+      function benchmarkModelById(id) {
+        return benchmarkSnapshot && benchmarkSnapshot.models.find((item) => item.id === id);
+      }
+
+      function benchmarkOptions(current) {
+        const rows = benchmarkSnapshot && Array.isArray(benchmarkSnapshot.models) ? benchmarkSnapshot.models : [];
+        let values = '<option value="">unmapped</option>';
+        if (current && !rows.some((item) => item.id === current)) values += option(current, current, current + " (not in loaded snapshot)");
+        values += rows.map((item) => option(item.id, current, (item.name || item.slug || item.id) + " · " + item.id)).join("");
+        return values;
+      }
+
+      function metricText(value) {
+        return value === null || value === undefined ? "unknown" : Number(value).toFixed(2).replace(/\.?0+$/, "");
+      }
+
+      function modelEvidenceText(model) {
+        if (isDynamicBenchmarkRoute(model)) return "dynamic alias/tier · unmapped";
+        const mapping = model.external_evidence && model.external_evidence.artificial_analysis;
+        if (!mapping || !mapping.model_id) return "unknown · unmapped";
+        const matched = benchmarkModelById(mapping.model_id);
+        if (!matched) return "unknown · snapshot missing ID";
+        const fit = benchmarkFit(matched);
+        const evaluations = matched.evaluations || {};
+        return fit.label + " · I " + metricText(evaluations.artificial_analysis_intelligence_index)
+          + " · C " + metricText(evaluations.artificial_analysis_coding_index)
+          + " · A " + metricText(evaluations.artificial_analysis_agentic_index);
+      }
+
+      function benchmarkPercentile(values, selected) {
+        const sorted = values.filter(Number.isFinite).sort((left, right) => left - right);
+        if (!sorted.length || !Number.isFinite(selected)) return null;
+        if (sorted.length === 1) return 1;
+        const less = sorted.filter((value) => value < selected).length;
+        const equal = sorted.filter((value) => value === selected).length;
+        return (less + Math.max(0, equal - 1) / 2) / (sorted.length - 1);
+      }
+
+      function benchmarkFit(item) {
+        if (!benchmarkSnapshot) return { status: "unknown", fit: null, label: "unknown" };
+        const role = ui.benchmarkRole.value || "implementation";
+        const difficulty = ui.benchmarkDifficulty.value || "Standard";
+        const profile = benchmarkProfiles[role] || benchmarkProfiles.implementation;
+        const aspects = profile.map((requirement) => {
+          const field = benchmarkAspectFields[requirement.aspect];
+          const value = nullableNumber(item.evaluations && item.evaluations[field]);
+          const values = benchmarkSnapshot.models.map((candidate) => nullableNumber(candidate.evaluations && candidate.evaluations[field]));
+          return { ...requirement, percentile: benchmarkPercentile(values, value) };
+        });
+        const primary = aspects.slice().sort((left, right) => right.weight - left.weight)[0];
+        const available = aspects.filter((aspect) => aspect.percentile !== null);
+        const coverage = available.reduce((sum, aspect) => sum + aspect.weight, 0);
+        if (primary.percentile === null || coverage < 0.5) return { status: "unknown", fit: null, label: "unknown" };
+        const fit = available.reduce((sum, aspect) => sum + aspect.percentile * aspect.weight, 0) / coverage;
+        const target = Number(catalog.routing_policy.external_benchmarks.artificial_analysis.fit_targets[difficulty]);
+        const status = fit >= target ? "meets" : "below";
+        return { status, fit, label: status + " · p" + Math.round(fit * 100) };
+      }
+
+      function isDynamicBenchmarkRoute(model) {
+        const executor = safeString(model && model.executor_key).toLowerCase();
+        const route = safeString(model && model.model).toLowerCase();
+        return executor === "claude-code" && ["haiku", "sonnet", "opus"].includes(route)
+          || executor === "qoder" && ["lite", "efficient", "auto", "performance", "ultimate"].includes(route);
+      }
+
       function renderModels() {
         ui.modelRows.innerHTML = catalog.models.map((model, index) => {
           const constraints = [model.avoid_for].concat(model.risk_policy.disallow || []).filter(Boolean).join("\n");
@@ -1243,12 +1405,42 @@
             '<td><select data-path="speed_tier">' + ["fast", "balanced", "slower"].map((value) => option(value, model.speed_tier)).join("") + '</select></td>' +
             '<td><select data-path="context_tier">' + ["small", "medium", "large", "very-large"].map((value) => option(value, model.context_tier)).join("") + '</select></td>' +
             scoreCell("planning", model.scores.planning) + scoreCell("coding", model.scores.coding) + scoreCell("reasoning", model.scores.reasoning) + scoreCell("testing", model.scores.testing) + scoreCell("review", model.scores.review) +
+            '<td><select data-path="artificial_analysis_model_id"' + (isDynamicBenchmarkRoute(model) ? ' disabled title="Resolve the exact underlying model before mapping"' : '') + '>' + (isDynamicBenchmarkRoute(model) ? '<option value="">Dynamic route — unmapped</option>' : benchmarkOptions(model.external_evidence && model.external_evidence.artificial_analysis && model.external_evidence.artificial_analysis.model_id)) + '</select></td>' +
+            '<td><span class="tag">' + escapeHtml(modelEvidenceText(model)) + '</span></td>' +
             '<td><textarea class="wide-text" data-path="strengths">' + escapeHtml(model.strengths) + '</textarea></td>' +
             '<td><textarea class="wide-text" data-path="constraints">' + escapeHtml(constraints) + '</textarea></td>' +
             '<td><select data-path="availability">' + ["enabled", "probe", "manual", "disabled"].map((value) => option(value, model.availability)).join("") + '</select></td>' +
             '<td class="actions"><button class="btn icon danger" type="button" data-delete-model="' + index + '" title="Delete model">×</button></td>' +
             '</tr>';
         }).join("");
+      }
+
+      function renderBenchmarks() {
+        if (!benchmarkSnapshot) {
+          ui.benchmarkState.textContent = "not loaded";
+          ui.benchmarkFreshness.textContent = "Import a local JSON snapshot";
+          ui.benchmarkVersion.textContent = "unknown";
+          ui.benchmarkCount.textContent = "0 models";
+          ui.benchmarkProfile.textContent = (ui.benchmarkRole.value || "implementation") + " / " + (ui.benchmarkDifficulty.value || "Standard");
+          ui.benchmarkSummary.textContent = "not loaded";
+          ui.benchmarkRows.innerHTML = '<tr><td colspan="11">No snapshot loaded.</td></tr>';
+          return;
+        }
+        const ageHours = Math.max(0, (Date.now() - Date.parse(benchmarkSnapshot.fetched_at)) / 3600000);
+        const benchmarkPolicy = catalog.routing_policy.external_benchmarks.artificial_analysis;
+        const state = ageHours <= benchmarkPolicy.cache_ttl_hours ? "fresh" : ageHours <= benchmarkPolicy.maximum_stale_hours ? "stale" : "expired";
+        ui.benchmarkState.textContent = state;
+        ui.benchmarkFreshness.textContent = "Fetched " + benchmarkSnapshot.fetched_at + " · " + ageHours.toFixed(1) + " hours old";
+        ui.benchmarkVersion.textContent = "v" + metricText(benchmarkSnapshot.intelligence_index_version);
+        ui.benchmarkCount.textContent = benchmarkSnapshot.models.length + " models · " + benchmarkSnapshot.endpoint_tier + " tier";
+        ui.benchmarkProfile.textContent = (ui.benchmarkRole.value || "implementation") + " / " + (ui.benchmarkDifficulty.value || "Standard");
+        ui.benchmarkSummary.textContent = state + " · " + benchmarkSnapshot.models.length;
+        const fields = ["artificial_analysis_intelligence_index", "artificial_analysis_coding_index", "artificial_analysis_agentic_index", "terminalbench_v2_1", "aa_lcr", "ifbench", "aa_omniscience_non_hallucination_rate"];
+        ui.benchmarkRows.innerHTML = benchmarkSnapshot.models.map((item) => '<tr>'
+          + '<td>' + escapeHtml(item.id) + '</td><td>' + escapeHtml(item.name || "") + '</td><td>' + escapeHtml(item.slug || "") + '</td>'
+          + fields.map((field) => '<td>' + escapeHtml(metricText(item.evaluations && item.evaluations[field])) + '</td>').join("")
+          + '<td>' + escapeHtml(benchmarkFit(item).label) + '</td>'
+          + '</tr>').join("");
       }
 
       const policyBindings = {};
@@ -1298,6 +1490,13 @@
           });
           if (!["enabled", "probe", "manual", "disabled"].includes(model.availability)) errors.push("Model " + row + ": invalid availability.");
           if (Object.values(model.pricing).some((value) => value === null)) warnings.push("Model " + row + ": prices include TODO values.");
+          const mapping = model.external_evidence && model.external_evidence.artificial_analysis;
+          if (mapping) {
+            if (isDynamicBenchmarkRoute(model)) errors.push("Model " + row + ": dynamic aliases/tiers cannot bind static Artificial Analysis evidence.");
+            if (!mapping.model_id) errors.push("Model " + row + ": Artificial Analysis mapping requires a stable model ID.");
+            if (mapping.identity_confirmed !== true) errors.push("Model " + row + ": Artificial Analysis identity must be explicitly confirmed.");
+            if (benchmarkSnapshot && !benchmarkModelById(mapping.model_id)) warnings.push("Model " + row + ": mapped Artificial Analysis ID is absent from the loaded snapshot.");
+          }
         });
         modelKeys.forEach((count, key) => { if (key && count > 1) errors.push("Duplicate model_key: " + key + "."); });
 
@@ -1309,6 +1508,11 @@
           if (!Number.isInteger(catalog.routing_policy.concurrency[field]) || catalog.routing_policy.concurrency[field] < 1) errors.push("Concurrency " + field + " must be a positive integer.");
         });
         if (catalog.routing_policy.history.minimum_similar_samples < 1 || catalog.routing_policy.history.half_life_days < 1) errors.push("History sample and half-life values must be positive.");
+        const benchmarkPolicy = catalog.routing_policy.external_benchmarks.artificial_analysis;
+        if (benchmarkPolicy.maximum_stale_hours < benchmarkPolicy.cache_ttl_hours) errors.push("Benchmark maximum stale hours must be at least the cache freshness hours.");
+        Object.entries(benchmarkPolicy.fit_targets).forEach(([taskClass, target]) => {
+          if (!Number.isFinite(Number(target)) || Number(target) < 0 || Number(target) > 1) errors.push(taskClass + " benchmark target must be between 0 and 1.");
+        });
         ["Tiny", "Standard", "Hard", "Critical"].forEach((taskClass) => {
           const reviewerPolicy = catalog.routing_policy.reviewer_independence[taskClass];
           if (!reviewerPolicy || !Number.isInteger(reviewerPolicy.reviewers) || reviewerPolicy.reviewers < 1) errors.push(taskClass + " reviewer count must be a positive integer.");
@@ -1358,6 +1562,17 @@
       function updateModelField(model, path, value) {
         if (path.startsWith("pricing.")) setPath(model, path, nullableNumber(value));
         else if (path.startsWith("scores.")) setPath(model, path, score(value, 3));
+        else if (path === "artificial_analysis_model_id") {
+          const selected = benchmarkModelById(value);
+          model.external_evidence = model.external_evidence || {};
+          model.external_evidence.artificial_analysis = value ? {
+            model_id: value,
+            slug: selected && selected.slug || null,
+            variant: null,
+            reasoning_effort: null,
+            identity_confirmed: true
+          } : null;
+        }
         else if (path === "profile" || path === "model" || path === "minimum_executor_version") setPath(model, path, nullableString(value));
         else if (path === "constraints") {
           const lines = safeString(value).split("\n").map((item) => item.trim()).filter(Boolean);
@@ -1388,20 +1603,22 @@
         );
         const policy = data.routing_policy;
         const models = markdownTable(
-          ["Model", "Executor", "Provider", "Model/Profile", "Min executor", "Input miss", "Input hit", "Output", "Speed", "Context", "Plan", "Code", "Reason", "Test", "Review", "Availability", "Strengths", "Avoid/Risk"],
+          ["Model", "Executor", "Provider", "Model/Profile", "Min executor", "Input miss", "Input hit", "Output", "Speed", "Context", "Plan", "Code", "Reason", "Test", "Review", "Artificial Analysis ID/slug", "Availability", "Strengths", "Avoid/Risk"],
           data.models.map((item) => [
             item.model_key, item.executor_key, item.provider, item.model || item.profile || "", item.minimum_executor_version || "",
             item.pricing.input_cache_miss_per_1m === null ? "TODO" : item.pricing.input_cache_miss_per_1m,
             item.pricing.input_cache_hit_per_1m === null ? "TODO" : item.pricing.input_cache_hit_per_1m,
             item.pricing.output_per_1m === null ? "TODO" : item.pricing.output_per_1m,
             item.speed_tier, item.context_tier, item.scores.planning, item.scores.coding, item.scores.reasoning, item.scores.testing, item.scores.review,
+            item.external_evidence && item.external_evidence.artificial_analysis ? item.external_evidence.artificial_analysis.model_id + " / " + (item.external_evidence.artificial_analysis.slug || "unknown") : "unknown",
             item.availability, item.strengths, [item.avoid_for].concat(item.risk_policy.disallow || []).filter(Boolean).join("; ")
           ])
         );
         return [
           "# Model and Executor Catalog",
           "",
-          "Structured source: model-catalog.json v2. Availability probe means doctor must confirm executable, authentication, version, and model access before routing.",
+          "Structured source: model-catalog.json v2.1. Availability probe means doctor must confirm executable, authentication, version, and model access before routing.",
+          "Artificial Analysis mappings use stable model IDs only. Data source: https://artificialanalysis.ai/ . The benchmark snapshot is not embedded in this catalog mirror.",
           "",
           "## Executors",
           "",
@@ -1415,6 +1632,7 @@
           "- Repairs/retries: " + policy.execution.max_repair_cycles + " repair cycles, " + policy.execution.transient_start_retries + " transient start retry.",
           "- Reviewers: " + policy.reviewer_independence.Standard.reviewers + " Standard, " + policy.reviewer_independence.Hard.reviewers + " Hard, " + policy.reviewer_independence.Critical.reviewers + " Critical; Hard/Critical require at least one reviewer from a provider different from the implementer.",
           "- History: minimum " + policy.history.minimum_similar_samples + " similar samples, " + policy.history.virtual_prior_samples + " virtual prior samples, half-life " + policy.history.half_life_days + " days, anonymous global " + (policy.history.global_enabled ? "enabled" : "disabled") + ".",
+          "- External evidence: Artificial Analysis is advisory, cached for " + policy.external_benchmarks.artificial_analysis.cache_ttl_hours + " hours and usable with a stale warning up to " + policy.external_benchmarks.artificial_analysis.maximum_stale_hours + " hours.",
           "",
           "## Models",
           "",
@@ -1602,7 +1820,7 @@
       }
 
       function switchTab(active) {
-        ["executors", "catalog", "policy", "outcomes", "markdown"].forEach((name) => {
+        ["executors", "catalog", "benchmarks", "policy", "outcomes", "markdown"].forEach((name) => {
           byId(name + "Tab").setAttribute("aria-selected", String(name === active));
           byId(name + "Panel").classList.toggle("hide", name !== active);
         });
@@ -1635,6 +1853,53 @@
       async function loadJsonText(text) {
         catalog = normalizeCatalog(JSON.parse(text));
         render();
+      }
+
+      function canonicalize(value) {
+        if (value === null || typeof value !== "object") return JSON.stringify(value);
+        if (Array.isArray(value)) return "[" + value.map(canonicalize).join(",") + "]";
+        return "{" + Object.keys(value).sort().map((key) => JSON.stringify(key) + ":" + canonicalize(value[key])).join(",") + "}";
+      }
+
+      async function sha256Text(value) {
+        if (!window.crypto || !window.crypto.subtle) return null;
+        const bytes = new TextEncoder().encode(value);
+        const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+
+      function hasOnlyObjectKeys(value, allowed) {
+        return value && typeof value === "object" && !Array.isArray(value)
+          && Object.keys(value).every((key) => allowed.includes(key));
+      }
+
+      async function loadBenchmarkText(text) {
+        const snapshot = JSON.parse(text);
+        if (!snapshot || snapshot.schema_version !== "1.0" || snapshot.source !== "artificial-analysis") throw new Error("Snapshot must be Artificial Analysis schema 1.0.");
+        if (!hasOnlyObjectKeys(snapshot, ["schema_version", "source", "source_url", "attribution", "fetched_at", "endpoint_tier", "served_tier", "intelligence_index_version", "quota", "models", "digest"])) throw new Error("Snapshot contains unsupported fields.");
+        if (snapshot.source_url !== "https://artificialanalysis.ai/" || snapshot.attribution !== "Data source: Artificial Analysis") throw new Error("Snapshot source attribution is invalid.");
+        if (!Number.isFinite(Date.parse(snapshot.fetched_at))) throw new Error("Snapshot fetched_at is invalid.");
+        if (!Array.isArray(snapshot.models)) throw new Error("Snapshot models must be an array.");
+        const allowedEvaluations = ["artificial_analysis_intelligence_index", "artificial_analysis_coding_index", "artificial_analysis_agentic_index", "terminalbench_v2_1", "scicode", "aa_lcr", "ifbench", "aa_omniscience_non_hallucination_rate"];
+        const allowedPricing = ["price_1m_input_tokens", "price_1m_output_tokens", "price_1m_cache_hit_tokens", "price_1m_cache_write_tokens"];
+        const allowedPerformance = ["median_output_tokens_per_second", "median_time_to_first_token_seconds", "median_time_to_first_answer_token_seconds", "median_end_to_end_response_time_seconds"];
+        const ids = new Set();
+        snapshot.models.forEach((item, index) => {
+          if (!hasOnlyObjectKeys(item, ["id", "slug", "name", "release_date", "model_creator", "evaluations", "pricing", "performance"])) throw new Error("Snapshot model " + (index + 1) + " contains unsupported fields.");
+          if (!item || typeof item.id !== "string" || !item.id) throw new Error("Snapshot model " + (index + 1) + " is missing stable ID.");
+          if (ids.has(item.id)) throw new Error("Snapshot contains duplicate stable ID " + item.id + ".");
+          ids.add(item.id);
+          if (!hasOnlyObjectKeys(item.evaluations, allowedEvaluations)) throw new Error("Snapshot model " + (index + 1) + " has invalid evaluations.");
+          if (!hasOnlyObjectKeys(item.pricing, allowedPricing) || !hasOnlyObjectKeys(item.performance, allowedPerformance)) throw new Error("Snapshot model " + (index + 1) + " has invalid pricing or performance fields.");
+          if (!hasOnlyObjectKeys(item.model_creator, ["id", "name"])) throw new Error("Snapshot model " + (index + 1) + " has invalid creator fields.");
+        });
+        const content = clone(snapshot);
+        delete content.digest;
+        const digest = await sha256Text(canonicalize(content));
+        if (digest && digest !== snapshot.digest) throw new Error("Snapshot digest does not match its content.");
+        benchmarkSnapshot = snapshot;
+        render();
+        switchTab("benchmarks");
       }
 
       async function openJson() {
@@ -1679,11 +1944,12 @@
           renderModelOptions();
           updateMarkdown();
           updateOutcomeStats();
+          if (eventName === "change" && ["model", "executor_key", "artificial_analysis_model_id"].includes(event.target.dataset.path)) renderModels();
           saveDraft();
         }));
       }
 
-      ["executors", "catalog", "policy", "outcomes", "markdown"].forEach((name) => byId(name + "Tab").addEventListener("click", () => switchTab(name)));
+      ["executors", "catalog", "benchmarks", "policy", "outcomes", "markdown"].forEach((name) => byId(name + "Tab").addEventListener("click", () => switchTab(name)));
       byId("addExecutorBtn").addEventListener("click", addExecutor);
       byId("addModelBtn").addEventListener("click", addModel);
       byId("resetPolicyBtn").addEventListener("click", resetPolicy);
@@ -1692,6 +1958,8 @@
       byId("copyOutcomeBtn").addEventListener("click", () => copyText(latestOutcomeJson));
       byId("copyOutcomeMarkdownBtn").addEventListener("click", () => copyText(latestOutcomeMarkdown));
       byId("importOutcomesBtn").addEventListener("click", () => ui.outcomeFileInput.click());
+      byId("importBenchmarkBtn").addEventListener("click", () => ui.benchmarkFileInput.click());
+      [ui.benchmarkRole, ui.benchmarkDifficulty].forEach((input) => input.addEventListener("change", () => { renderBenchmarks(); renderModels(); }));
       byId("downloadOutcomesBtn").addEventListener("click", () => download("model-routing-outcomes.jsonl", ui.outcomeRow.value, "application/x-ndjson"));
       byId("openJsonBtn").addEventListener("click", () => openJson().catch((error) => alert(error.message)));
       byId("saveJsonBtn").addEventListener("click", () => saveJson().catch((error) => alert(error.message)));
@@ -1708,6 +1976,11 @@
       ui.outcomeFileInput.addEventListener("change", async (event) => {
         const file = event.target.files && event.target.files[0];
         try { if (file) importOutcomeText(await file.text()); } catch (error) { alert(error.message); }
+        event.target.value = "";
+      });
+      ui.benchmarkFileInput.addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        try { if (file) await loadBenchmarkText(await file.text()); } catch (error) { alert(error.message); }
         event.target.value = "";
       });
 
@@ -1732,8 +2005,10 @@
           const actualPath = policyBindings[publicPath] || publicPath;
           let value = input.value;
           if (publicPath === "history.global_enabled") value = value === "true";
+          else if (isFractionalPolicyPath(actualPath)) value = nullableNumber(value);
           else if (input.type === "number" || isNumericPath(actualPath)) value = positiveInteger(value, 0);
           setPath(catalog.routing_policy, actualPath, value);
+          if (actualPath.startsWith("external_benchmarks.artificial_analysis")) { renderBenchmarks(); renderModels(); }
           renderSummary();
           updateMarkdown();
           saveDraft();

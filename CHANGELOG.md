@@ -2,6 +2,15 @@
 
 All notable project changes are documented here.
 
+## 0.3.0 — 2026-07-18
+
+- Added optional Artificial Analysis API synchronization with normalized user-level caching, freshness limits, attribution, and safe stale-cache fallback.
+- Added exact stable model-ID mappings, role-specific capability profiles, percentile fit scoring, and advisory evidence ordering before cost when candidates are comparable.
+- Added benchmark CLI commands, doctor/cache status, approved-plan evidence hashing, and explicit assess snapshot controls.
+- Extended the static editor with snapshot import, mapping, capability display, and freshness validation without credential inputs or browser API calls.
+- Added complete Codex plugin interface metadata and verified local marketplace installation alongside strict Claude plugin compatibility.
+- Added benchmark schemas, protocol documentation, API/error/security fixtures, and forward-routing coverage.
+
 ## 0.2.0 — 2026-07-16
 
 - Upgraded the manual router into an executable Codex-led multi-model orchestration workflow.

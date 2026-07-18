@@ -1,5 +1,6 @@
 import { canonicalize, sha256 } from './util.mjs';
 import { selectRoutes } from './catalog.mjs';
+import { resolveCapabilityRequirements } from './artificial-analysis.mjs';
 
 export { canonicalize } from './util.mjs';
 
@@ -177,6 +178,7 @@ function applyReviewerIndependence(routes, difficulty) {
 export function assessPlan(input, catalog, options = {}) {
   const assessment = scoreAssessment(input);
   const difficulty = classifyDifficulty(assessment);
+  const capabilityRequirements = resolveCapabilityRequirements(input.capability_requirements ?? {});
   const riskNames = Object.entries(assessment.risks)
     .filter(([, value]) => Number(value) > 0)
     .map(([key]) => key);
@@ -189,12 +191,30 @@ export function assessPlan(input, catalog, options = {}) {
     probes: options.probes,
     modelStatuses: options.modelStatuses,
     historyAdjustments: options.historyAdjustments,
+    benchmarkSnapshot: options.benchmarkSnapshot,
+    capabilityRequirements,
     roles: options.roles,
   };
   const result = {
     ...input,
     assessment: { ...assessment, difficulty },
+    capability_requirements: capabilityRequirements,
     routes: selectRoutes(catalog, requirements),
+  };
+  result.external_capability_evidence = options.benchmarkSnapshot ? {
+    source: options.benchmarkSnapshot.source,
+    source_url: options.benchmarkSnapshot.source_url,
+    attribution: options.benchmarkSnapshot.attribution,
+    fetched_at: options.benchmarkSnapshot.fetched_at,
+    endpoint_tier: options.benchmarkSnapshot.endpoint_tier,
+    intelligence_index_version: options.benchmarkSnapshot.intelligence_index_version,
+    snapshot_digest: options.benchmarkSnapshot.digest,
+    freshness: options.benchmarkFreshness ?? null,
+    capability_requirements: capabilityRequirements,
+  } : {
+    source: 'artificial-analysis',
+    status: options.benchmarkStatus ?? 'unavailable',
+    reason: options.benchmarkReason ?? 'no_usable_snapshot',
   };
   applyReviewerIndependence(result.routes, difficulty);
   result.plan_hash = planHash(result);

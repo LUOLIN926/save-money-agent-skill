@@ -1,17 +1,40 @@
 {
   "name": "save-money-model-router",
-  "version": "0.2.0",
-  "description": "Plan and orchestrate cost-aware coding work across verified CLI agents with isolated execution and independent review.",
+  "version": "0.3.0",
+  "description": "Plan and orchestrate cost-aware coding work across verified CLI agents with external capability evidence, isolated execution, and independent review.",
   "author": {
-    "name": "Local"
+    "name": "LIN",
+    "url": "https://github.com/LUOLIN926"
   },
+  "homepage": "https://github.com/LUOLIN926/save-money-agent-skill#readme",
+  "repository": "https://github.com/LUOLIN926/save-money-agent-skill",
   "license": "MIT",
   "keywords": [
     "codex",
     "multi-agent",
     "model-routing",
     "planning",
-    "verification"
+    "verification",
+    "artificial-analysis"
   ],
-  "skills": "./skills/"
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Save Money Model Router",
+    "shortDescription": "Route coding work using verified capability evidence",
+    "longDescription": "Codex-led planning, delegated execution, objective verification, cross-model review, and cost-aware routing with optional Artificial Analysis evidence.",
+    "developerName": "LIN",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Planning",
+      "Orchestration",
+      "Verification"
+    ],
+    "websiteURL": "https://github.com/LUOLIN926/save-money-agent-skill",
+    "defaultPrompt": [
+      "Plan and route this coding task across verified agents.",
+      "Compare model capability fit before choosing an implementation route.",
+      "Verify and independently review this repository change."
+    ],
+    "brandColor": "#0F766E"
+  }
 }

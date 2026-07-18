@@ -4,3 +4,4 @@ dist/
 build/
 *.log
 /.agent-routing/
+/.playwright-cli/

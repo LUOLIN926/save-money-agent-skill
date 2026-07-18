@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { createBenchmarkSnapshot } from '../lib/artificial-analysis.mjs';
 import {
   compareVersions,
   filterEligibleModels,
@@ -122,6 +123,44 @@ test('catalog validation rejects unsupported or ambiguous identities', () => {
   });
   assert.equal(unknownExecutor.valid, false);
   assert.match(unknownExecutor.errors.join('\n'), /unknown executor/i);
+
+  const unconfirmedBenchmarkMapping = validateCatalog({
+    version: '2.1',
+    executors: [{ executor_key: 'codex', adapter: 'codex', command: 'codex' }],
+    models: [model({ external_evidence: { artificial_analysis: { model_id: 'stable-id' } } })],
+    routing_policy: {},
+    outcome_schema: {},
+  });
+  assert.equal(unconfirmedBenchmarkMapping.valid, false);
+  assert.match(unconfirmedBenchmarkMapping.errors.join('\n'), /identity_confirmed/i);
+
+  const dynamicBenchmarkMapping = validateCatalog({
+    version: '2.1',
+    executors: [{ executor_key: 'claude-code', adapter: 'claude-code', command: 'claude' }],
+    models: [model({
+      executor: 'claude-code',
+      model: 'sonnet',
+      external_evidence: { artificial_analysis: { model_id: 'stable-id', identity_confirmed: true } },
+    })],
+    routing_policy: {},
+    outcome_schema: {},
+  });
+  assert.equal(dynamicBenchmarkMapping.valid, false);
+  assert.match(dynamicBenchmarkMapping.errors.join('\n'), /dynamic alias\/tier/i);
+
+  const invalidBenchmarkPolicy = validateCatalog({
+    version: '2.1',
+    executors: [],
+    models: [],
+    routing_policy: { external_benchmarks: { artificial_analysis: {
+      cache_ttl_hours: 168,
+      maximum_stale_hours: 24,
+      fit_targets: { Tiny: 0.25, Standard: 0.4, Hard: 0.6, Critical: 1.2 },
+    } } },
+    outcome_schema: {},
+  });
+  assert.equal(invalidBenchmarkPolicy.valid, false);
+  assert.match(invalidBenchmarkPolicy.errors.join('\n'), /maximum_stale_hours|Critical/i);
 });
 
 test('semantic-ish executor version comparison handles CLI output', () => {
@@ -226,6 +265,79 @@ test('routing picks the least costly eligible model and history stays a bounded 
   });
   assert.equal(routes.implementation.selected.model_key, 'cheap');
   assert.deepEqual(routes.implementation.eligible.map((entry) => entry.model_key), ['cheap', 'expensive']);
+});
+
+test('comparable Artificial Analysis evidence prefers a fitting route before cost without penalizing unknown data', () => {
+  const expensive = model({
+    model_key: 'fitting',
+    pricing: { input_cache_miss_per_1m: 8, input_cache_hit_per_1m: 1, output_per_1m: 30 },
+  });
+  const cheap = model({
+    model_key: 'below',
+    pricing: { input_cache_miss_per_1m: 1, input_cache_hit_per_1m: 0.1, output_per_1m: 3 },
+  });
+  const common = { snapshot_digest: 'digest', intelligence_index_version: 4.1 };
+  const ranked = rankEligibleModels([expensive, cheap], {
+    role: 'implementation',
+    benchmarkEvidence: {
+      fitting: { ...common, status: 'meets' },
+      below: { ...common, status: 'below' },
+    },
+  });
+  assert.equal(ranked[0].model_key, 'fitting');
+
+  const unknown = rankEligibleModels([expensive, cheap], {
+    role: 'implementation',
+    benchmarkEvidence: {
+      fitting: { ...common, status: 'unknown' },
+      below: { ...common, status: 'below' },
+    },
+  });
+  assert.equal(unknown[0].model_key, 'below', 'missing benchmark data must preserve normal cost ordering');
+});
+
+test('external evidence cannot make a locally ineligible model routable', () => {
+  const highRiskBlocked = model({
+    model_key: 'blocked',
+    external_evidence: { artificial_analysis: { model_id: 'high', identity_confirmed: true } },
+    risk_policy: { max_task_class: 'Critical', disallow: ['security'] },
+  });
+  const eligible = model({
+    model_key: 'eligible',
+    external_evidence: { artificial_analysis: { model_id: 'low', identity_confirmed: true } },
+  });
+  const snapshot = createBenchmarkSnapshot([{
+    tier: 'free',
+    intelligence_index_version: 4.1,
+    data: [
+      { id: 'high', slug: 'high', name: 'High', evaluations: { artificial_analysis_coding_index: 100, artificial_analysis_agentic_index: 100, artificial_analysis_intelligence_index: 100 } },
+      { id: 'low', slug: 'low', name: 'Low', evaluations: { artificial_analysis_coding_index: 1, artificial_analysis_agentic_index: 1, artificial_analysis_intelligence_index: 1 } },
+    ],
+  }]);
+  const routes = selectRoutes({
+    version: '2.1',
+    executors: [{ executor_key: 'codex', type: 'codex', availability: 'enabled' }],
+    models: [highRiskBlocked, eligible],
+    routing_policy: { external_benchmarks: { artificial_analysis: {
+      cache_ttl_hours: 168,
+      maximum_stale_hours: 720,
+      fit_targets: { Tiny: 0.25, Standard: 0.4, Hard: 0.6, Critical: 0.75 },
+    } } },
+    outcome_schema: {},
+  }, {
+    roles: ['implementation'],
+    difficulty: 'Standard',
+    risks: ['security'],
+    probes: { codex: { available: true, eligible: true, version: '2.0.0' } },
+    benchmarkSnapshot: snapshot,
+    capabilityRequirements: { implementation: [
+      { aspect: 'coding', weight: 0.5, rationale: 'code' },
+      { aspect: 'agentic', weight: 0.35, rationale: 'tools' },
+      { aspect: 'intelligence', weight: 0.15, rationale: 'reasoning' },
+    ] },
+  });
+  assert.deepEqual(routes.implementation.eligible.map((entry) => entry.model_key), ['eligible']);
+  assert.equal(routes.implementation.selected.model_key, 'eligible');
 });
 
 test('bundled v2 catalog validates and runtime probes unlock only confirmed models', async () => {

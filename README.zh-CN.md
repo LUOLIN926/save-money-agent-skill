@@ -5,7 +5,7 @@
 [![CI](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/LUOLIN926/save-money-agent-skill/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js 18.18+](https://img.shields.io/badge/Node.js-18.18%2B-339933.svg)](https://nodejs.org/)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](CHANGELOG.md)
 
 一个由 Codex 主导的编码任务规划与多模型 Agent 编排 skill/plugin。Codex 始终负责需求、计划、拆解、路由与集成决策；Codex、Claude Code、Qoder 或显式配置的 Generic CLI 只执行边界明确的实现、测试或独立审查任务。
 
@@ -16,9 +16,9 @@
      → 修复（最多 2 轮）→ 隔离集成 → 评分 → 经验回灌
 ```
 
-v0.2.0 保留 Claude Code 命令 `/save-money-model-router:route-models`，并通过 `.codex-plugin/plugin.json` 与 `skills/route-models/agents/openai.yaml` 提供 Codex 包装。
+v0.3.0 保留 Claude Code 命令 `/save-money-model-router:route-models`，并通过 `.codex-plugin/plugin.json` 与 `skills/route-models/agents/openai.yaml` 提供 Codex 包装。
 
-## v0.2.0 能力
+## v0.3.0 能力
 
 - 对八个维度分别按 0–3 分评估，将任务分为 Tiny、Standard、Hard、Critical。
 - 路由前探测安装、认证、CLI 版本、模型访问、上下文、角色能力与风险限制。
@@ -27,6 +27,7 @@ v0.2.0 保留 Claude Code 命令 `/save-money-model-router:route-models`，并�
 - 写任务在隔离 Git worktree 中执行，运行精确验证命令，进行身份盲化独立审查，只将已验证提交集成到专用分支。
 - 只有总分至少 80/100、所有必需测试通过且没有 High/Critical 问题时才完成。
 - 项目内保存完整证据，可选把匿名聚合结果写入用户级历史，用于后续路由。
+- 可选同步 Artificial Analysis 模型评测，生成按角色划分的能力画像，并在候选证据可比时先判断能力适配、再比较成本。
 
 下游 Agent 不能替代 Codex 制定计划，也不能静默扩大已批准范围。
 
@@ -35,6 +36,7 @@ v0.2.0 保留 Claude Code 命令 `/save-money-model-router:route-models`，并�
 - `scripts/router.mjs` 需要 Node.js `18.18+`，运行时零第三方依赖。
 - 写任务需要支持 worktree 的 Git。
 - 执行阶段至少需要一个已安装且已认证的 CLI 路线；计划仍由 Codex 完成。
+- 同步外部评测时可选配置 `ARTIFICIAL_ANALYSIS_API_KEY`；密钥只保留在环境变量中，插件不会保存。
 
 | 执行器 | 目录行为 | 重要限制 |
 | --- | --- | --- |
@@ -60,6 +62,25 @@ SAVE_MONEY_ROUTER_ENABLE_PAID_SMOKE=1 \
 ```
 
 `assess` 也支持同样的 `--paid-smoke`，或读取 `--doctor-report doctor-report.json`。评估结果会把与目录 hash 绑定的执行器/模型证据写入计划；`prepare` 和 `resume` 会重新探测执行器，并拒绝目录、供应商、版本、profile 或访问状态漂移。
+
+## Artificial Analysis 能力证据
+
+通过官方结构化 API 同步用户级缓存，再在目录编辑器中把具体路线映射到 Artificial Analysis 的稳定模型 ID：
+
+```bash
+ARTIFICIAL_ANALYSIS_API_KEY=... \
+  node save-money-model-router/skills/route-models/scripts/router.mjs \
+  benchmarks sync artificial-analysis
+
+node save-money-model-router/skills/route-models/scripts/router.mjs \
+  benchmarks status artificial-analysis
+```
+
+默认使用免费接口；只有 API key 具备 Pro 权限时才显式增加 `--tier pro`。规范化快照保存在 `~/.codex/model-routing/benchmarks/artificial-analysis.json`，7 天内为新鲜，30 天内可带过期警告继续使用。可通过 `assess --benchmark-snapshot PATH` 指定快照，或用 `--ignore-benchmarks` 对单次计划禁用外部证据。
+
+外部得分不能启用不可用模型，也不能降低安全、测试、独立审查或历史门槛。动态 alias 与 Qoder tier 在底层模型和 effort 未确认前保持未映射。Artificial Analysis 价格只作为来源证据，不当作 Codex、Claude Code 或 Qoder 的订阅成本。
+
+数据来源：[Artificial Analysis](https://artificialanalysis.ai/)。参见 [Data API 文档](https://artificialanalysis.ai/data-api/docs)与 [Coding Agent Index 方法](https://artificialanalysis.ai/methodology/coding-agents-benchmarking)。
 
 ## 生命周期与批准
 
@@ -98,6 +119,9 @@ history summarize
 history import-md
 catalog validate
 catalog sync-md
+benchmarks sync artificial-analysis
+benchmarks status artificial-analysis
+benchmarks validate
 ```
 
 `doctor`、`assess`、`status`、`history summarize`、`catalog validate` 是只读命令。会修改状态的准备/执行/历史/目录命令将创建或更新运行/源码产物，并在适用时要求已批准 run。
@@ -173,13 +197,13 @@ node --test save-money-model-router/skills/route-models/scripts/tests/*.test.mjs
 
 ## 目录编辑器
 
-在浏览器打开 [`save-money-model-router/assets/model-catalog-editor.html`](save-money-model-router/assets/model-catalog-editor.html)。编辑器维护/import/export v2 executor、模型/profile、路由门槛和历史数据，校验 JSON 并生成 Markdown 镜像；不提供 Secret/API Key 输入框。
+在浏览器打开 [`save-money-model-router/assets/model-catalog-editor.html`](save-money-model-router/assets/model-catalog-editor.html)。编辑器维护/import/export v2.1 executor、模型/profile、路由门槛和历史数据；可导入本地 Artificial Analysis 快照、维护稳定 ID 映射、按角色和任务等级计算百分位适配、查看新鲜度，并生成 Markdown 镜像。动态 Claude alias 与 Qoder tier 在底层模型身份确认前会保持显式未映射。编辑器不提供 Secret/API Key 输入框，也不从浏览器调用 API。
 
 结构化真源：[`model-catalog.json`](save-money-model-router/skills/route-models/references/model-catalog.json)。可读镜像：[`model-catalog.md`](save-money-model-router/skills/route-models/references/model-catalog.md)。
 
 ## 设计参考
 
-实现依据当前一手资料，包括 [Codex 子 Agent](https://learn.chatgpt.com/docs/agent-configuration/subagents)、[结构化 `codex exec`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec)、[GPT-5.6 的 Codex 最低版本](https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt)、[OpenAI 模型 ID 与价格](https://developers.openai.com/api/docs/models)、[Qoder 非交互 CLI](https://docs.qoder.com/en/cli/using-cli)、[Qoder 模型选择](https://docs.qoder.com/en/cli/model)以及 [Z.AI 的用户自管 Claude Code 配置](https://docs.z.ai/devpack/tool/claude)。
+实现依据当前一手资料，包括 [Codex 子 Agent](https://learn.chatgpt.com/docs/agent-configuration/subagents)、[结构化 `codex exec`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec)、[GPT-5.6 的 Codex 最低版本](https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt)、[OpenAI 模型 ID 与价格](https://developers.openai.com/api/docs/models)、[Qoder 非交互 CLI](https://docs.qoder.com/en/cli/using-cli)、[Qoder 模型选择](https://docs.qoder.com/en/cli/model)、[Z.AI 的用户自管 Claude Code 配置](https://docs.z.ai/devpack/tool/claude)以及 [Artificial Analysis Data API](https://artificialanalysis.ai/data-api/docs)。
 
 Adapter、worktree 隔离和 verifier 闭环还参考了开源项目 [OpenAI Codex Claude 插件](https://github.com/openai/codex-plugin-cc)、[Agent Orchestrator](https://github.com/AgentWrapper/agent-orchestrator)和 [Agent-as-a-Router / ACRouter](https://github.com/LanceZPF/agent-as-a-router)。这些只是设计参考，不是运行时依赖。
 

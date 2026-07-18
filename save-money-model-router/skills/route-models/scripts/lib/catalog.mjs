@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { benchmarkFitForModel, isDynamicBenchmarkRoute } from './artificial-analysis.mjs';
 import { asArray, parseNumber, readJson } from './util.mjs';
 
 const CONTEXT_RANK = { small: 0, medium: 1, large: 2, xlarge: 3, 'very-large': 3, very_large: 3, huge: 3 };
@@ -144,6 +145,51 @@ export function validateCatalog(input) {
     if (model.availability && !['enabled', 'probe', 'disabled', 'manual'].includes(model.availability)) {
       errors.push(`model ${key ?? index} has invalid availability`);
     }
+    const mapping = model.external_evidence?.artificial_analysis;
+    if (mapping !== undefined && mapping !== null) {
+      if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
+        errors.push(`model ${key ?? index} Artificial Analysis mapping must be an object or null`);
+      } else {
+        if (isDynamicBenchmarkRoute(model)) {
+          errors.push(`model ${key ?? index} uses a dynamic alias/tier and cannot bind static Artificial Analysis evidence`);
+        }
+        if (typeof mapping.model_id !== 'string' || !mapping.model_id.trim()) {
+          errors.push(`model ${key ?? index} Artificial Analysis mapping requires stable model_id`);
+        }
+        if (mapping.slug !== undefined && mapping.slug !== null && typeof mapping.slug !== 'string') {
+          errors.push(`model ${key ?? index} Artificial Analysis slug must be a string or null`);
+        }
+        for (const field of ['variant', 'reasoning_effort']) {
+          if (mapping[field] !== undefined && mapping[field] !== null && typeof mapping[field] !== 'string') {
+            errors.push(`model ${key ?? index} Artificial Analysis ${field} must be a string or null`);
+          }
+        }
+        if (mapping.identity_confirmed !== true) {
+          errors.push(`model ${key ?? index} Artificial Analysis mapping requires identity_confirmed: true`);
+        }
+      }
+    }
+  }
+  const benchmarkPolicy = catalog.routing_policy?.external_benchmarks?.artificial_analysis;
+  if (benchmarkPolicy !== undefined) {
+    if (!benchmarkPolicy || typeof benchmarkPolicy !== 'object' || Array.isArray(benchmarkPolicy)) {
+      errors.push('Artificial Analysis routing policy must be an object');
+    } else {
+      for (const field of ['cache_ttl_hours', 'maximum_stale_hours']) {
+        if (!Number.isFinite(Number(benchmarkPolicy[field])) || Number(benchmarkPolicy[field]) <= 0) {
+          errors.push(`Artificial Analysis ${field} must be a positive number`);
+        }
+      }
+      if (Number(benchmarkPolicy.maximum_stale_hours) < Number(benchmarkPolicy.cache_ttl_hours)) {
+        errors.push('Artificial Analysis maximum_stale_hours must be at least cache_ttl_hours');
+      }
+      for (const taskClass of ['Tiny', 'Standard', 'Hard', 'Critical']) {
+        const target = benchmarkPolicy.fit_targets?.[taskClass];
+        if (!Number.isFinite(Number(target)) || Number(target) < 0 || Number(target) > 1) {
+          errors.push(`Artificial Analysis fit target ${taskClass} must be between 0 and 1`);
+        }
+      }
+    }
   }
   return { valid: errors.length === 0, errors, catalog };
 }
@@ -240,13 +286,26 @@ export function filterEligibleModels(models, requirements = {}) {
 
 export function rankEligibleModels(models, requirements = {}) {
   const history = requirements.historyAdjustments ?? {};
+  const benchmarkEvidence = requirements.benchmarkEvidence ?? {};
   const nonExcluded = models.filter((model) => history[model.model_key]?.exclude_when_alternative !== true);
   const candidates = nonExcluded.length ? nonExcluded : models;
   const speedRank = { fast: 0, balanced: 1, slower: 2 };
   return candidates.map((model) => {
     const outcome = history[model.model_key];
-    return outcome?.review_escalation ? { ...model, review_escalation: true, routing_history: outcome } : model;
+    const evidence = benchmarkEvidence[model.model_key];
+    const enriched = evidence ? { ...model, external_capability_evidence: evidence } : model;
+    return outcome?.review_escalation ? { ...enriched, review_escalation: true, routing_history: outcome } : enriched;
   }).sort((left, right) => {
+    const leftEvidence = left.external_capability_evidence;
+    const rightEvidence = right.external_capability_evidence;
+    const comparableEvidence = leftEvidence?.snapshot_digest
+      && leftEvidence.snapshot_digest === rightEvidence?.snapshot_digest
+      && leftEvidence.intelligence_index_version === rightEvidence?.intelligence_index_version
+      && ['meets', 'below'].includes(leftEvidence.status)
+      && ['meets', 'below'].includes(rightEvidence.status);
+    if (comparableEvidence && leftEvidence.status !== rightEvidence.status) {
+      return leftEvidence.status === 'meets' ? -1 : 1;
+    }
     const leftCost = modelCost(left, requirements.cachePosture);
     const rightCost = modelCost(right, requirements.cachePosture);
     if (Number.isFinite(leftCost) && Number.isFinite(rightCost) && leftCost !== rightCost) return leftCost - rightCost;
@@ -263,11 +322,34 @@ export function selectRoutes(catalogOrModels, requirements = {}) {
     ? { models: catalogOrModels, executors: requirements.executors ?? [] }
     : migrateCatalog(catalogOrModels);
   const roles = requirements.roles ?? ['planning', 'implementation', 'testing', 'review'];
+  const benchmarkPolicy = catalog.routing_policy?.external_benchmarks?.artificial_analysis ?? {};
   const routes = {};
   for (const role of roles) {
     const eligible = filterEligibleModels(catalog.models, { ...requirements, role, executors: catalog.executors });
-    const ranked = rankEligibleModels(eligible, { ...requirements, role });
-    routes[role] = { selected: ranked[0] ?? null, eligible: ranked };
+    const profile = requirements.capabilityRequirements?.[role];
+    const benchmarkEvidence = requirements.benchmarkSnapshot && profile
+      ? Object.fromEntries(eligible.map((model) => [
+          model.model_key,
+          benchmarkFitForModel(model, requirements.benchmarkSnapshot, role, profile, requirements.difficulty, {
+            fitTargets: benchmarkPolicy.fit_targets,
+          }),
+        ]))
+      : {};
+    const ranked = rankEligibleModels(eligible, { ...requirements, role, benchmarkEvidence });
+    routes[role] = {
+      selected: ranked[0] ?? null,
+      eligible: ranked,
+      external_capability_evidence: requirements.benchmarkSnapshot ? {
+        source: 'artificial-analysis',
+        source_url: requirements.benchmarkSnapshot.source_url,
+        attribution: requirements.benchmarkSnapshot.attribution,
+        fetched_at: requirements.benchmarkSnapshot.fetched_at,
+        snapshot_digest: requirements.benchmarkSnapshot.digest,
+        intelligence_index_version: requirements.benchmarkSnapshot.intelligence_index_version,
+        profile,
+        candidates: benchmarkEvidence,
+      } : null,
+    };
   }
   return routes;
 }
@@ -292,11 +374,12 @@ export async function syncCatalogMarkdown(catalogPath, outputPath) {
     '',
     '## Models',
     '',
-    '| Key | Display name | Provider | Executor | Model/profile | Availability | Minimum executor | Context | Speed | Plan | Code | Reason | Test | Review | Pricing (per 1M) | Max class | Disallow |',
-    '|---|---|---|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|',
+    '| Key | Display name | Provider | Executor | Model/profile | Availability | Minimum executor | Context | Speed | Plan | Code | Reason | Test | Review | Pricing (per 1M) | Artificial Analysis ID/slug | Max class | Disallow |',
+    '|---|---|---|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|---|',
   ];
   for (const model of catalog.models) {
-    lines.push(`| ${cell(model.model_key)} | ${cell(model.display_name)} | ${cell(model.provider)} | ${cell(modelExecutor(model))} | ${cell(model.model ?? model.model_key)} / ${cell(model.profile)} | ${cell(model.availability ?? 'probe')} | ${cell(model.minimum_executor_version ?? model.minimum_version)} | ${cell(model.context_tier ?? model.context)} | ${cell(model.speed_tier)} | ${cell(model.scores?.planning ?? capabilityFor(model, 'planning'))} | ${cell(model.scores?.coding ?? capabilityFor(model, 'implementation'))} | ${cell(model.scores?.reasoning)} | ${cell(model.scores?.testing ?? capabilityFor(model, 'testing'))} | ${cell(model.scores?.review ?? capabilityFor(model, 'review'))} | miss ${cell(model.pricing?.input_cache_miss_per_1m)} / hit ${cell(model.pricing?.input_cache_hit_per_1m)} / out ${cell(model.pricing?.output_per_1m)} | ${cell(model.risk_policy?.max_task_class)} | ${cell(model.risk_policy?.disallow)} |`);
+    const artificialAnalysis = model.external_evidence?.artificial_analysis;
+    lines.push(`| ${cell(model.model_key)} | ${cell(model.display_name)} | ${cell(model.provider)} | ${cell(modelExecutor(model))} | ${cell(model.model ?? model.model_key)} / ${cell(model.profile)} | ${cell(model.availability ?? 'probe')} | ${cell(model.minimum_executor_version ?? model.minimum_version)} | ${cell(model.context_tier ?? model.context)} | ${cell(model.speed_tier)} | ${cell(model.scores?.planning ?? capabilityFor(model, 'planning'))} | ${cell(model.scores?.coding ?? capabilityFor(model, 'implementation'))} | ${cell(model.scores?.reasoning)} | ${cell(model.scores?.testing ?? capabilityFor(model, 'testing'))} | ${cell(model.scores?.review ?? capabilityFor(model, 'review'))} | miss ${cell(model.pricing?.input_cache_miss_per_1m)} / hit ${cell(model.pricing?.input_cache_hit_per_1m)} / out ${cell(model.pricing?.output_per_1m)} | ${cell(artificialAnalysis?.model_id)} / ${cell(artificialAnalysis?.slug)} | ${cell(model.risk_policy?.max_task_class)} | ${cell(model.risk_policy?.disallow)} |`);
   }
   lines.push('', '## Model guidance', '');
   for (const model of catalog.models) {

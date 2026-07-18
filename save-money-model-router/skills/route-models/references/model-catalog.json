@@ -1,6 +1,6 @@
 {
-  "version": "2.0",
-  "updated_at": "2026-07-16",
+  "version": "2.1",
+  "updated_at": "2026-07-18",
   "currency": "USD",
   "sources": [
     "https://help.openai.com/en/articles/20001354-gpt-56-in-chatgpt",
@@ -10,7 +10,10 @@
     "https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-exec",
     "https://docs.qoder.com/en/cli/using-cli",
     "https://docs.qoder.com/en/cli/model",
-    "https://docs.z.ai/devpack/tool/claude"
+    "https://docs.z.ai/devpack/tool/claude",
+    "https://artificialanalysis.ai/data-api/docs",
+    "https://artificialanalysis.ai/models/",
+    "https://artificialanalysis.ai/methodology/coding-agents-benchmarking"
   ],
   "executors": [
     {
@@ -903,9 +906,29 @@
     "selection": {
       "strategy": "cheapest_eligible",
       "quality_before_cost": true,
+      "external_benchmark_evidence_before_cost_when_comparable": true,
       "history_is_bounded_tiebreaker": true,
       "unknown_price_behavior": "use lowest capability tier that clears thresholds, then catalog order",
       "latency_tiebreaker": "prefer faster only after quality and cost tie"
+    },
+    "external_benchmarks": {
+      "artificial_analysis": {
+        "enabled": true,
+        "authority": "advisory",
+        "default_tier": "free",
+        "cache_ttl_hours": 168,
+        "maximum_stale_hours": 720,
+        "missing_data_behavior": "unknown_without_penalty",
+        "identity_matching": "stable_model_id_only",
+        "fit_targets": {
+          "Tiny": 0.25,
+          "Standard": 0.4,
+          "Hard": 0.6,
+          "Critical": 0.75
+        },
+        "attribution": "Data source: Artificial Analysis",
+        "source_url": "https://artificialanalysis.ai/"
+      }
     },
     "concurrency": {
       "max_read_only_tasks": 3,

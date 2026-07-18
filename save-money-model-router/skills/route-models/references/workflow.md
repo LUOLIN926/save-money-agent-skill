@@ -26,8 +26,8 @@ Do not skip forward states. `blocked`, `failed`, and `cancelled` may be entered 
 
 Before approval:
 
-1. Use only repository reads, search, static analysis, and read-only `doctor`, `assess`, or catalog validation.
-2. Do not create runtime artifacts, branches, worktrees, commits, patches, or task documents.
+1. Use only repository reads, search, static analysis, read-only `doctor`, `assess`, catalog/benchmark validation, or a user-configured Artificial Analysis cache sync.
+2. Do not create runtime artifacts, branches, worktrees, commits, patches, or task documents. `benchmarks sync artificial-analysis` may update only the user-level benchmark cache.
 3. Resolve discoverable facts from the environment. Put unresolved product choices and authorization boundaries in the plan.
 4. Present one decision-complete plan and the exact `Model Routing` section required by `SKILL.md`.
 5. Stop in `awaiting_approval` until the user explicitly approves that plan.
